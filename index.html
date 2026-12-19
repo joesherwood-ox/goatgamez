@@ -68,6 +68,7 @@
   .empty{opacity:.7;text-align:center;padding:30px 0}
   footer{padding:16px;text-align:center;border-top:1px solid var(--border);opacity:.8}
   .hidden{display:none !important}
+  .thumb img[alt="Hollow Line"] + .badge{top:auto;bottom:8px}
 </style>
 </head>
 <body>
@@ -115,6 +116,16 @@
 
 <script>
 const GAMES = [
+  {
+    id:'hollow-line',
+    title:'Hollow Line',
+    href:'games/hollow-line/',
+    blurb:'Restore three generators and escape the station. Your flashlight freezes the Conductor.',
+    img:'assets/thumbnails/hollow-line.png',
+    tags:['survival','horror','action'],
+    featured:true,
+    added:'2026-12-18'
+  },
   {
     id:'budget-minekraft',
     title:'Budget Minekraft',

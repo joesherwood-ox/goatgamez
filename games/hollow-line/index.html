@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#060a0a">
+<title>Hollow Line | GoatGamez</title>
+<link rel="icon" href="../../assets/thumbnails/hollow-line.png">
+<style>
+@font-face{font-family:Anton;src:url(anton.ttf)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--red:#ee332b;--pad:clamp(22px,4.3vw,80px);--mono:'Courier New',monospace}
+body{margin:0;background:#030607;color:#efefeb;font:16px Arial,sans-serif;overscroll-behavior:none;overflow:hidden;touch-action:none}
+[hidden]{display:none!important}
+.fill,#world{position:fixed;inset:0;width:100%;height:100%}
+#cover{background:linear-gradient(90deg,#0104047a,transparent 65%),linear-gradient(0deg,#010304bf,transparent 25%,transparent 84%,#0008),url(station.png) 58% 50%/cover}
+#grain{background:url(grain.png);opacity:.055;pointer-events:none;mix-blend-mode:screen}
+svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0}
+nav,footer,.row,.brand,button,.label,#tools,#keys div,#stats{display:flex;align-items:center;gap:14px}
+nav,footer{position:absolute;justify-content:space-between;left:var(--pad);right:var(--pad);top:5.5%;z-index:2}
+.brand{font:bold 16px Arial;letter-spacing:.14em;gap:12px}
+.brand svg{width:35px;height:35px;fill:var(--red);stroke:none}
+button{cursor:pointer;color:inherit;border:1px solid #c6d4d557;background:#080e1077;height:54px;padding:0 25px;justify-content:center;letter-spacing:.105em;font:bold 14px var(--mono);text-transform:uppercase;border-radius:3px;transition:background .15s,border-color .15s}
+button:hover,button:focus-visible{background:#2d393bc9;border-color:white}
+button:active{transform:translateY(2px)}
+button.main{background:#db3026;color:white;border-color:#ed3a30;min-width:184px}
+button.main:hover,button.main:focus-visible{background:#ff4438;box-shadow:0 0 28px #d9151633}
+button.icon{width:44px;height:44px;padding:0}
+#tools{gap:10px}
+main{position:absolute;top:50%;left:8.1%;transform:translateY(-48%)}
+.label,footer,.micro,#notice,#action,#hud{font: bold 14px/1.5 var(--mono);letter-spacing:.105em;text-transform:uppercase}
+.label{color:#ed6259;letter-spacing:.2em}
+.label:before{content:"";width:39px;height:2px;background:var(--red)}
+h1{margin:3.15vh 0 0;font:400 min(13vw,20vh)/.99 Anton,Impact,sans-serif;letter-spacing:-.012em;display:inline-block;transform:scaleX(.94);transform-origin:left;color:#eeeae1;background:url(wear.png);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+h1 span{display:block;color:var(--red);background:linear-gradient(#ef382bee,#cb2119ee),url(wear.png);background-blend-mode:multiply;background-clip:text;-webkit-background-clip:text}
+main p{font:400 clamp(16px,1.33vw,22px)/1.55 Arial;color:#d4d7d5;margin:2.8vh 0 4vh;letter-spacing:.01em}
+footer{top:auto;bottom:5.5%;color:#b1bbbc;font-size:12px;letter-spacing:.11em;font-weight:400;gap:10px;justify-content:flex-start}
+footer svg{width:18px}
+#layer{background:#030708c9;display:grid;place-items:center;backdrop-filter:blur(8px);z-index:3;overflow:auto;touch-action:pan-y}
+#layer article{width:min(460px,90%);padding:28px 0}
+h2{font:400 clamp(46px,9vh,84px)/1.1 Anton,sans-serif;text-transform:uppercase;margin:18px 0}
+#message{color:#d4dedb;line-height:1.55;margin:18px 0}
+#keys div{border-bottom:1px solid #ffffff26;justify-content:space-between;min-height:39px;color:#dededd;gap:18px}
+b{font:700 14px var(--mono);text-align:right;color:#f5eee1}
+#layer .row{margin-top:24px;flex-wrap:wrap}
+#world{touch-action:none}
+#shade{pointer-events:none;background:radial-gradient(ellipse,transparent 26%,#01030936 60%,#000c 100%)}
+#danger{pointer-events:none;background:radial-gradient(ellipse,transparent 34%,#ab100aa6);opacity:0}
+#hud{pointer-events:none;text-shadow:0 2px 5px #000}
+#mission{position:absolute;top:5%;left:4%;line-height:1.7}
+#goal{display:block;letter-spacing:.06em;font-size:16px}
+#count{color:#ffe0a2}
+#pause{position:absolute;right:4%;top:5%;pointer-events:auto}
+#dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 4px #000}
+#action,#notice{position:absolute;left:50%;transform:translateX(-50%);text-align:center;background:#030707cc;padding:9px 14px;border:1px solid #ffffff3a;max-width:92%;width:max-content}
+#action{top:59%;color:#ffe39d;pointer-events:auto;cursor:pointer}
+#notice{bottom:13%}
+#stats{position:absolute;left:4%;bottom:5%;gap:24px}
+#stats div{width:108px;font-size:12px}
+.bar{display:block;background:#9fbbbf55;margin-top:5px;height:4px}
+.bar i{display:block;height:100%;background:#b4edeb;transform-origin:left}
+#mapBtn{position:absolute;bottom:5%;right:4%;pointer-events:auto;height:40px;padding:0 14px}
+#plan{position:absolute;top:50%;left:50%;width:min(92vw,80vh,725px);transform:translate(-50%,-50%);background:#061015ef;border:1px solid #889e9e99}
+#stick{position:absolute;bottom:12%;left:6%;width:100px;height:100px;border:2px solid #ffffff50;background:#07121450;border-radius:50%;pointer-events:auto}
+#stick i{width:42px;height:42px;background:#ffffff70;border-radius:50%;display:block;margin:27px}
+#mobile{position:absolute;right:4%;bottom:14%;display:grid;gap:8px;pointer-events:auto}
+#mobile button{font-size:12px;padding:0 10px;height:42px}
+@media(max-aspect-ratio:1/1){#cover{background-position:62% center;box-shadow:inset 30vw 0 23vw -10vw #010405cd}main{left:6%;top:54%}h1{font-size:min(17vw,17vh)}main p{max-width:245px;text-shadow:0 2px 4px black}.row{gap:9px}button{padding:0 14px;gap:10px;font-size:13px}button.main{min-width:145px}.label{font-size:12px}.brand{font-size:14px}footer{font-size:10px}#goal{font-size:13px}#stats{gap:10px}#stats div{width:80px}#notice{bottom:31%;font-size:12px}}
+@media(max-height:560px){nav{top:4%}footer{display:none}main{top:54%;left:6%}main p{font-size:15px;margin:2.5vh 0 4vh}.label{font-size:11px}h1{font-size:21vh;margin-top:1.8vh}button{height:42px;padding:0 16px}button.icon{height:36px;width:36px}#stick{bottom:17%}#notice{max-width:54%;bottom:6%;font-size:11px}#stats{bottom:3%;gap:12px}#stats div{width:65px;font-size:10px}#mobile{bottom:18%}#mission{font-size:11px}#goal{font-size:13px}}
+@media(max-width:380px){button{padding:0 10px}button.main{min-width:130px}.brand{gap:6px;font-size:12px}}
+#world{cursor:crosshair}body.playing #grain{opacity:.016}
+#lookHint{position:absolute;top:5%;left:50%;transform:translateX(-50%);text-align:center;background:#060b0ce0;border:1px solid #b3e3e06b;border-radius:2px;padding:9px 16px;font-size:12px;letter-spacing:.055em}
+@media(max-width:800px){#lookHint{top:17%;width:max-content;max-width:90%}}
+#plan{box-shadow:0 12px 65px #03080ce6;background:#061015fa}
+#world:focus{outline:none}body.captured,body.captured *{cursor:none!important}
+#recovery{margin-top:22px;display:flex;align-items:center;flex-wrap:wrap;gap:18px}
+#recovery a,#recovery button{font:14px Arial;letter-spacing:normal;text-transform:none;color:#c6dddc;text-decoration:underline;text-underline-offset:4px;padding:0;height:auto;background:none;border:0}
+</style>
+</head>
+<body>
+<canvas id="world" tabindex="-1" aria-label="Hollow Line" hidden></canvas>
+<section id="cover" class="fill">
+<nav><a href="../../" class="brand" style="color:inherit;text-decoration:none" aria-label="Back to GoatGamez"><svg viewBox="0 0 36 36"><path d="M1 27V16L14 3h9L8 19v8zm11 0v-7L27 4l5 5-14 14v4zm10 0v-3l13-13v16h-6v-2l-2 2zM1 30h34v3H1z"/></svg>GOATGAMEZ</a>
+<div id="tools">
+<button id="sound" class="icon" aria-label="Mute sound" title="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<button id="full" class="icon" aria-label="Toggle fullscreen" title="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div></nav>
+<main>
+<div class="label">Station 13 &nbsp; / &nbsp; 02:17 AM</div>
+<h1>HOLLOW<span>LINE</span></h1>
+<p>Restore three breakers. Escape the station.</p>
+<div class="row"><button class="main" id="begin"><svg style="fill:white;stroke:none;width:16px" viewBox="0 0 18 20"><path d="M2 1l15 9L2 19Z"/></svg>Play game</button><button id="help"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2m3 0h.2m3 0h.2m3 0h.2m3 0h.2M5 12h.2m3 0h.2m3 0h.2m3 0h.2m3 0h.2M8 15h8"/></svg>Controls</button></div>
+</main>
+<footer><svg viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="13" width="5" height="8" rx="2"/><rect x="16" y="13" width="5" height="8" rx="2"/></svg>Headphones recommended</footer>
+</section>
+<div class="fill" id="hud" hidden>
+<div id="shade" class="fill"></div><div id="danger" class="fill"></div>
+<div id="mission"><span id="count"></span><span id="goal"></span></div>
+<button id="pause" class="icon" aria-label="Pause game"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5v14M16 5v14"/></svg></button>
+<div id="lookHint" hidden>Click the game to lock mouse</div><div id="dot"></div>
+<div id="stats"><div>Light<span class="bar"><i id="battery"></i></span></div><div>Stamina<span class="bar"><i id="lungs"></i></span></div></div>
+<div id="touch" hidden><div id="stick"><i></i></div><div id="mobile"><button id="lamp">Light</button><button id="run">Run</button></div></div>
+<button id="mapBtn">Map [M]</button>
+<div id="notice" hidden></div><div id="action" hidden></div>
+<canvas id="plan" width="1120" height="1040" hidden></canvas>
+</div>
+<div id="grain" class="fill"></div>
+<section id="layer" class="fill" hidden><article>
+<div class="label" id="eyebrow">Hollow Line</div>
+<h2 id="heading"></h2><div id="keys" hidden>
+<div>Move / Sprint<b>W A S D &nbsp;/&nbsp; Shift</b></div>
+<div>Look around<b>Move mouse · no dragging</b></div>
+<div>Use breaker or lift<b>E or click</b></div>
+<div>Flashlight<b>F</b></div>
+<div>Station map<b>M</b></div>
+<div>Pause / Sound<b>Esc or P &nbsp;/&nbsp; Q</b></div>
+</div>
+<div id="message"></div>
+<div class="row"><button class="main" id="primary"></button><button id="secondary">Main menu</button></div>
+<div id="recovery" hidden><a id="popout" target="_blank" rel="noopener">Open in a new tab</a><button id="keyboard">Use arrow keys instead</button></div>
+</article></section>
+<script src="three.min.js"></script>
+<script src="simulation.js?v=4"></script><script src="details.js?v=4"></script><script src="visibility.js"></script><script src="station.js?v=4"></script><script src="game.js?v=4"></script>
+</body></html>
