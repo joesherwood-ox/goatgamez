@@ -70,6 +70,23 @@
   .hidden{display:none !important}
   .thumb img[alt="Hollow Line"] + .badge{top:auto;bottom:8px}
   .thumb img[alt="Tide Shift"] + .badge{top:auto;bottom:8px}
+  @media (max-width:1350px){
+    .topbar{grid-template-columns:auto 1fr;gap:8px 14px}
+    .topbar .controls{justify-self:end}
+    .topbar .tags{grid-column:1/-1}
+  }
+  @media (max-width:760px){
+    .topbar{grid-template-columns:minmax(0,1fr);position:relative}
+    .topbar .controls{justify-self:stretch;flex-wrap:wrap;gap:7px}
+    .topbar .search{min-width:0;flex:1 1 140px}
+    .topbar .search input{min-width:0}
+    .topbar .btn{flex:none}
+    .topbar .tag{padding:5px 9px;font-size:13px}
+  }
+  @media (max-width:490px){
+    .topbar .search{flex-basis:100%}
+    .topbar .select{flex:1}
+  }
 </style>
 </head>
 <body>
@@ -95,6 +112,7 @@
       <div class="tag" data-tag="racing">Racing</div>
       <div class="tag" data-tag="survival">Survival</div>
       <div class="tag" data-tag="builder">Builder</div>
+      <div class="tag" data-tag="music">Music</div>
       <div class="tag" data-tag="2player">2-Player</div>
     </div>
   </div>
@@ -118,6 +136,16 @@
 
 <script>
 const GAMES = [
+  {
+    id:'beat-battlez',
+    title:'Beat Battlez',
+    href:'games/beat-battlez/',
+    blurb:'Make beats on six tracks, mix custom sounds and race the clock in a solo MC rehearsal.',
+    img:'assets/thumbnails/beat-battlez.webp',
+    tags:['music'],
+    featured:true,
+    added:'2026-12-19'
+  },
   {
     id:'mouse-brainz-4',
     title:'Mouse Brainz IV: Lab Escape',
