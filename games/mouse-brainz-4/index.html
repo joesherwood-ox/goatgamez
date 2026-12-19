@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f21">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Run the maze, dodge the guards and test your puzzle skills in Mouse Brainz IV. Play free on GoatGamez.">
+<title>Mouse Brainz IV · Lab Escape | GoatGamez</title>
+<link rel="icon" href="goat.png">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div id="shell">
+<header class="bar">
+  <a class="brand" aria-label="GoatGamez home" href="../../"><img src="goat.png" alt=""><strong>GOATGAMEZ</strong><span class="divider"></span><span id="edition">LAB ESCAPE <b>v4</b></span></a>
+  <div class="tools">
+    <button data-action="progress" id="progressBtn" title="Progress" aria-label="Your progress"><i data-ico="stats"></i><span>Progress</span></button>
+    <button data-action="guide" id="guideBtn" title="How to play" aria-label="How to play"><i data-ico="help"></i><span>How to play</span></button>
+    <button data-action="sound" id="sound" aria-label="Sound on" title="Toggle sound"></button>
+    <button data-action="pause" class="raised" id="pause" hidden><i data-ico="pause"></i>Pause</button>
+  </div>
+</header>
+<main id="home" class="panel">
+  <div class="cover">
+    <img alt="Mouse Brainz" width="2172" height="724" draggable="false" src="cover.webp">
+    <div class="sparks" id="sparkles" aria-hidden="true"></div>
+  </div>
+  <section id="setup">
+    <div class="fields">
+      <section>
+        <h2>Difficulty</h2>
+        <div class="seg" id="diff" role="group" aria-label="Starting difficulty"></div>
+      </section>
+      <section>
+        <h2>Scanner density</h2>
+        <div class="seg" id="freq" role="group" aria-label="Scanner density"></div>
+      </section>
+    </div>
+    <section class="topic">
+      <div class="between"><h2>Focus area</h2><span id="focusnote">Choose one or combine skills</span></div>
+      <div class="focusgrid" role="group" aria-label="Focus areas" id="areas"></div>
+      <div id="tablepick" hidden><label for="tableN">Multiplication table</label><select id="tableN"></select></div>
+    </section>
+    <footer class="launch">
+      <button class="switch" data-action="clock" role="switch" id="clock" aria-checked="false"><i></i><span>Timed puzzles<small id="clockTip">Battles always timed</small></span></button>
+      <div class="cta">
+        <button class="secondary" data-action="practice"><i data-ico="flask"></i>Practice</button>
+        <button id="start" class="primary" data-action="start"><i data-ico="play"></i>Start run</button>
+      </div>
+    </footer>
+    <div id="resume" hidden></div><div id="extraStart" hidden></div>
+  </section>
+</main>
+<main id="maze" hidden>
+  <div class="hud" id="hud"></div>
+  <section id="board"><canvas id="stage" width="952" height="616" role="img" aria-label="Lab maze. Use the arrow keys or tap a path to walk. Reach the green exit. Pink scanners trigger puzzles."></canvas><div id="toast" role="status" hidden></div></section>
+  <div class="belt">
+    <div id="powers"></div>
+    <div class="tools">
+      <button data-action="route" id="route" aria-pressed="false" title="Show a path to the exit (H)"><i data-ico="map"></i>Route</button>
+      <button data-action="shop" class="raised" title="Cheese shop (B)"><i data-ico="bag"></i>Shop</button>
+    </div>
+  </div>
+  <div class="instructions"><span id="objective"></span><span id="meter"></span><span id="controls">Arrows / WASD · Tap a path</span></div>
+  <div class="mobile-pad" aria-label="Move">
+    <button data-dir="3" aria-label="Left"><i data-ico="left"></i></button>
+    <button data-dir="0" aria-label="Up"><i data-ico="up"></i></button>
+    <button data-dir="2" aria-label="Down"><i data-ico="down"></i></button>
+    <button data-dir="1" aria-label="Right"><i data-ico="right"></i></button>
+  </div>
+</main>
+<main id="outside" hidden>
+ <div class="hud outsideHUD"><div class="level"><span id="chapterLabel" class="lvl"></span><span id="chapterName"></span></div><div class="counts"><b id="alert"></b><span id="friendCount"></span></div></div>
+ <div id="viewport">
+  <canvas id="scene" width="1152" height="648"></canvas>
+  <canvas width="360" height="258" id="radar" aria-label="Location map"></canvas>
+  <div id="stick" hidden><i id="knob"></i></div>
+  <div id="news" role="status" hidden></div>
+ </div>
+ <div class="missionBar">
+  <div class="missionText"><strong id="taskLine"></strong><div class="charge"><span id="stamina"></span></div></div>
+  <div class="tools"><button id="display" data-action="display" title="Toggle room map (M)"></button><button id="sprint" class="raised" title="Hold Shift to sprint">Sprint</button><button class="raised" id="lure" data-action="lure"></button><button class="primary" id="useLab" data-action="device">Use · E</button></div>
+ </div>
+ <div class="fieldHint">WASD / arrows to move · Shift to sprint · Drag to steer · M for map · Esc to pause</div>
+</main>
+</div>
+<div id="overlay"  hidden><section class="modal" id="dialog" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="dlgTitle"></section></div>
+<div id="message" role="status" hidden></div>
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body></html>
