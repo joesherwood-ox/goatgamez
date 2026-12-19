@@ -69,6 +69,7 @@
   footer{padding:16px;text-align:center;border-top:1px solid var(--border);opacity:.8}
   .hidden{display:none !important}
   .thumb img[alt="Hollow Line"] + .badge{top:auto;bottom:8px}
+  .thumb img[alt="Tide Shift"] + .badge{top:auto;bottom:8px}
 </style>
 </head>
 <body>
@@ -91,6 +92,7 @@
     <div class="tags">
       <div class="tag active" data-tag="all">All</div>
       <div class="tag" data-tag="action">Action</div>
+      <div class="tag" data-tag="racing">Racing</div>
       <div class="tag" data-tag="survival">Survival</div>
       <div class="tag" data-tag="builder">Builder</div>
       <div class="tag" data-tag="2player">2-Player</div>
@@ -116,6 +118,16 @@
 
 <script>
 const GAMES = [
+  {
+    id:'tide-shift',
+    title:'Tide Shift',
+    href:'games/tide-shift/',
+    blurb:'Drift, dodge barriers and land barrel rolls. Win the Grand Prix to unlock Solar.',
+    img:'assets/thumbnails/tide-shift.png',
+    tags:['racing','action'],
+    featured:true,
+    added:'2026-12-18'
+  },
   {
     id:'hollow-line',
     title:'Hollow Line',
