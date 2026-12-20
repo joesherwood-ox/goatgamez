@@ -1,0 +1,57 @@
+#aw-duel {
+  position: fixed; inset: 0; margin: auto;
+  box-sizing: border-box; width: min(430px, calc(100vw - 24px));
+  max-width: none; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px);
+  height: fit-content; overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  background: radial-gradient(ellipse at top left, #263a30 0%, transparent 66%), #111d1b;
+  border: 1px solid #ae9157; border-radius: 12px;
+  box-shadow: 0 20px 65px #000a, inset 0 0 0 4px #111a17, inset 0 0 0 5px #96794552;
+  font: 400 16px/1.45 system-ui, sans-serif; text-align: left; letter-spacing: normal;
+  color: #f7f2e4; padding: 24px;
+}
+#aw-duel::backdrop { background: #010805ab; backdrop-filter: blur(4px); }
+#aw-duel [hidden], #aw-duel [data-duel="status"]:empty { display: none !important; }
+#aw-duel .awduel-head { display: flex; gap: 12px; align-items: center; color: #e9c781; margin-bottom: 18px; }
+#aw-duel .awduel-head svg { flex: none; }
+#aw-duel h2 { margin: 0; color: #ffe9b7; font: normal 27px/1.2 Georgia, serif; letter-spacing: .01em; }
+#aw-duel button, #aw-duel input {
+  position: static; box-sizing: border-box; appearance: none; transform: none;
+  margin: 0; padding: 9px 11px; min-width: 0; min-height: 44px; height: auto;
+  border-radius: 6px; border: 1px solid #b697595e; background: #20312b;
+  color: #f7e4b7; font: 600 14px/1.2 system-ui, sans-serif;
+  text-transform: none; letter-spacing: normal; white-space: normal; cursor: pointer;
+}
+#aw-duel input {
+  flex: 1 1 0; width: 0; user-select: text; -webkit-user-select: text; cursor: text;
+  color: ivory; font: 400 16px/1.2 system-ui, sans-serif; background: #0d1613;
+}
+#aw-duel input::placeholder { color: #9fac9f; }
+#aw-duel input.awduel-short { letter-spacing: .12em; font: 700 20px/1.2 ui-monospace, monospace; color: #ffe6a7; }
+#aw-duel button:focus-visible, #aw-duel input:focus-visible { outline: 2px solid #ffda86; outline-offset: 2px; }
+#aw-duel button:disabled { cursor: default; opacity: .6; }
+#aw-duel button.awduel-gold { color: #201a0f; background: linear-gradient(#edcf91, #c8a258); }
+#aw-duel button[data-duel="close"] {
+  background: transparent; border-color: transparent; width: 44px; flex: none; margin: -6px -8px -6px auto;
+  padding: 0; font-size: 24px; font-weight: 400;
+}
+#aw-duel .awduel-line { display: flex; gap: 8px; align-items: stretch; }
+#aw-duel .awduel-line button { flex: 1 1 0; }
+#aw-duel .awduel-line input + button { flex: none; max-width: 45%; }
+#aw-duel [data-duel="modes"] { background: #07130f82; padding: 3px; border: 1px solid #71827755; border-radius: 8px; gap: 4px; }
+#aw-duel button[aria-pressed="true"] { border-color: #c8a461; background: #364337; color: #ffdfa3; }
+#aw-duel button[aria-pressed="false"] { border-color: transparent; background: transparent; color: #b6c2b8; }
+#aw-duel button[data-duel="back"] { margin: 16px auto 0; width: 100%; background: transparent; }
+#aw-duel button:enabled:hover { border-color: #f7d091; filter: brightness(1.15); }
+#aw-duel label { display: block; color: #ded8c5; font-size: 14px; line-height: 1.4; margin-bottom: 6px; }
+#aw-duel p { margin: 16px 0; font: 400 16px/1.45 system-ui, sans-serif; color: #e7e7dc; }
+#aw-duel form { margin: 14px 0 0; }
+#aw-duel p[data-duel="status"] { margin: 14px 0 0; font-size: 14px; color: #b6e4be; }
+#aw-duel p[data-duel="status"].awduel-error { color: #ffb292; }
+#aw-duel p[data-duel="disclosure"] { border-top: 1px solid #b3936140; padding-top: 13px; margin-bottom: 0; font-size: 13px; color: #bfc9be; }
+@media (max-width: 380px), (max-height: 480px) {
+  #aw-duel { padding: 17px; }
+  #aw-duel h2 { font-size: 24px; }
+  #aw-duel .awduel-head { margin-bottom: 9px; }
+  #aw-duel p { margin: 10px 0; }
+  #aw-duel button { padding-inline: 8px; }
+}

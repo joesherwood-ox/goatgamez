@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#111a16"><title>Ant Warz: Dominion · GoatGamez</title>
+<meta name="description" content="Build an ant colony, claim food trails and raid a rival queen in this real-time strategy game by GoatGamez."><meta property="og:image" content="dominion.webp"><link rel="icon" type="image/png" href="../../assets/favicon-32.png"><link rel="canonical" href="https://goatgamez.com/games/ant-warz-dominion/"><link rel="stylesheet" href="game.css"><link rel="stylesheet" href="duel.css">
+</head><body>
+<main>
+<header>
+ <button id="brand" aria-label="Ant Warz Dominion · New game" data-do="new" data-help="New game · choose a species or start a duel">
+ <svg viewBox="0 0 50 56" width="48" height="54" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M25 1 47 14V42L25 55 3 42V14Z" stroke-width="1.6"/><path d="m19 7-11 7v7m23-14 11 7v7M8 35v6l11 7m23-13v6l-11 7" opacity=".5"/><g stroke-width="2.1"><path d="M23 15 19 10l-5 1m13 4 4-5 5 1M25 23l-9-2-3-6m12 8 9-2 3-6M25 26l-10 1-5 6m15-7 10 1 5 6M25 29l-9 4-1 7m10-11 9 4 1 7"/><g fill="currentColor"><ellipse cx="25" cy="17" rx="4" ry="3.7"/><ellipse cx="25" cy="25" rx="2.7" ry="4"/><path d="M25 31q-10 6 0 15 10-9 0-15Z"/></g></g></svg>
+ <span>Ant Warz<small>Dominion</small></span></button>
+ <div class="stats">
+  <div class="stat" data-help="Nectar powers the colony. Gather it at golden flowers."><i class="art a4"></i><div><span>Nectar</span><b id="nectar">68</b></div></div>
+  <div class="stat" data-help="Protein feeds the brood. Retrieve it from fallen insects."><i class="art a5"></i><div><span>Protein</span><b id="protein">48</b></div></div>
+  <button data-do="all" class="stat" data-help="Select all ants · Expand the nest to raise the limit"><i class="art a0"></i><div><span>Colony</span><b id="pop">18</b><small id="cap"> / 30</small></div></button>
+  <button data-do="nest" class="stat" data-help="Open the brood chamber and nest upgrades"><i class="art a6"></i><div><span>Brood</span><b id="brood">0</b></div></button>
+ </div>
+ <div id="tools">
+ <div class="clock"><span id="sun"></span><div><b id="day">Day 1</b><small id="time">00:00</small></div></div>
+ <button data-do="speed" id="speed" class="icon" aria-label="Game speed" data-help="Change game speed">1×</button>
+ <button data-do="pause" id="pause" class="icon" aria-label="Pause" data-help="Pause or resume · Space"></button>
+ <button data-do="sound" id="sound" class="icon" aria-label="Sound" data-help="Toggle sound · M"></button>
+ <button data-do="menu" id="menu" class="icon" aria-label="Game menu" data-help="Game menu · Esc"></button>
+ </div>
+</header>
+<section id="field">
+ <canvas id="land" aria-label="Ant colony battlefield. Drag to select ants. Right-click to issue orders."></canvas>
+ <button id="objective" data-do="guide"><span id="objicon"></span><span><strong>Defeat the rival queen</strong><small id="control">Or hold all 3 outposts for 35s</small></span><span class="question">?</span></button>
+ <button id="rival" aria-label="Rival nest" data-do="rival"><span id="rivalicon"></span><span>Rival nest</span><span id="direction"></span></button>
+ <div id="message" role="status"></div>
+ <div id="float"><button class="icon" data-do="in" aria-label="Zoom in" data-help="Zoom in">+</button><button class="icon" data-do="out" aria-label="Zoom out" data-help="Zoom out">−</button><button data-do="focus" id="focus" class="icon" aria-label="Center camera" data-help="Center on selection · F"></button></div>
+ <div id="hint" hidden></div>
+ <div id="launch"><button data-do="new" id="change">Choose colony</button><button data-do="quick" id="quick">Start battle</button></div>
+ <div id="groups">
+ <button data-do="home" id="ghome" data-help="Return to the queen · H"><kbd>H</kbd><span>Nest</span></button>
+ <button data-do="workers" id="gworkers" data-help="Select workers · 1"><kbd>1</kbd>Workers <b id="workers">12</b></button>
+ <button data-do="soldiers" id="gsoldiers" data-help="Select soldiers · 2"><kbd>2</kbd>Soldiers <b id="soldiers">6</b></button>
+ <button data-do="split" id="split" hidden data-help="Split off half the selected ants · B"><kbd>B</kbd>Half</button>
+ <button data-do="all" id="gall" data-help="Select all ants · 3"><kbd>3</kbd>All <b id="all">18</b></button>
+ </div>
+ <button id="banner" hidden data-do="pause">Resume</button>
+</section>
+<footer>
+ <div id="mapFrame"><canvas id="map" aria-label="Minimap · choose an area to view"></canvas><i></i></div>
+ <div id="selection">
+   <button id="portrait" data-do="nest" aria-label="Inspect nest"><i class="art a2"></i></button>
+   <div id="info"><span id="type">Fire ants</span><h1 id="title">Queen’s Nest</h1>
+   <div class="hp"><span id="hp"></span></div><div id="values"></div><div id="queue"></div></div>
+ </div>
+ <div id="actions"></div>
+</footer>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="panel"><div class="body"></div></dialog>
+<script src="creatures.js"></script><script src="nest.js"></script><script src="sound.js"></script><script src="duel.js"></script><script src="sim.js"></script><script src="app.js"></script>
+</body></html>
