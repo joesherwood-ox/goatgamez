@@ -70,6 +70,9 @@
   .hidden{display:none !important}
   .thumb img[alt="Hollow Line"] + .badge{top:auto;bottom:8px}
   .thumb img[alt="Ant Warz: Dominion"] + .badge{top:auto;bottom:8px}
+  .thumb img[alt="Nitro Dusk"] + .badge,
+  .thumb img[alt="Ghostlight"] + .badge,
+  .thumb img[alt="Star Swarm"] + .badge,
   .thumb img[alt="Tide Shift"] + .badge{top:auto;bottom:8px}
   @media (max-width:1350px){
     .topbar{grid-template-columns:auto 1fr;gap:8px 14px}
@@ -111,6 +114,7 @@
       <div class="tag active" data-tag="all">All</div>
       <div class="tag" data-tag="action">Action</div>
       <div class="tag" data-tag="racing">Racing</div>
+      <div class="tag" data-tag="puzzle">Puzzle</div>
       <div class="tag" data-tag="survival">Survival</div>
       <div class="tag" data-tag="builder">Builder</div>
       <div class="tag" data-tag="music">Music</div>
@@ -137,6 +141,36 @@
 
 <script>
 const GAMES = [
+  {
+    id:'nitro-dusk',
+    title:'Nitro Dusk',
+    href:'games/nitro-dusk/',
+    blurb:'Dodge traffic, chain passes and fire your nitro across three stages or in endless mode.',
+    img:'assets/thumbnails/nitro-dusk.webp',
+    tags:['racing','action'],
+    featured:true,
+    added:'2026-12-20'
+  },
+  {
+    id:'ghostlight',
+    title:'Ghostlight',
+    href:'games/ghostlight/',
+    blurb:'Slide through 20 rooms, collect fireflies and teleport between crystals to reach the portal.',
+    img:'assets/thumbnails/ghostlight.webp',
+    tags:['puzzle'],
+    featured:true,
+    added:'2026-12-20'
+  },
+  {
+    id:'star-swarm',
+    title:'Star Swarm',
+    href:'games/star-swarm/',
+    blurb:'Choose a ship, blast through five waves and dodge the mothership’s laser.',
+    img:'assets/thumbnails/star-swarm.webp',
+    tags:['action','shooter'],
+    featured:true,
+    added:'2026-12-20'
+  },
   {
     id:'ant-warz-dominion',
     title:'Ant Warz: Dominion',

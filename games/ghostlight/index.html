@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b091c">
+<title>Ghostlight · GoatGamez</title>
+<link rel="canonical" href="https://goatgamez.com/games/ghostlight/">
+<meta name="description" content="Slide through 20 rooms, collect fireflies and teleport between crystals to reach the portal.">
+<meta property="og:title" content="Ghostlight · GoatGamez">
+<meta property="og:image" content="https://goatgamez.com/assets/thumbnails/ghostlight.webp">
+<link rel="icon" href="../../assets/favicon-32.png" type="image/png">
+<link rel="stylesheet" href="../midnight-arcade/style.css">
+<link rel="preload" href="../midnight-arcade/midnight.ttf" as="font" type="font/ttf" crossorigin>
+</head>
+<body data-game="1">
+<canvas id="night" aria-hidden="true"></canvas>
+<header>
+<a href="../../" id="brand" aria-label="GoatGamez home"><img src="../../assets/icon-192.png" alt="" width="40" height="40"><span>Goat<b>Gamez</b></span></a>
+<div class="tools"><button id="awards" class="icon" aria-label="Trophy case" title="Trophy case"></button><button id="music" class="icon" title="Music"><svg viewBox="0 0 24 24"><path d="M8 5h4V4h5V3h5v14h-2v2h-5v-2h-1v-3h2v-1h3V8h-3v1h-5v10H9v2H4v-1H2v-4h2v-1h4Z"/></svg></button><button class="icon" id="sound" aria-label="Mute sound" title="Mute sound">
+<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 8h4V6h3V4h3v16H9v-2H6v-2H2z"/><path class="on" d="M15 8h2v8h-2zm3-4h2v3h2v10h-2v3h-2v-4h2V8h-2z"/><path class="off" d="M15 8h2v2h1v1h1v-1h1V8h2v3h-2v2h2v3h-2v-2h-1v-1h-1v1h-1v2h-2v-3h2v-2h-2z"/></svg></button>
+<button class="icon" id="expand" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/></svg></button>
+</div></header>
+<main id="home" hidden>
+<h1><i></i>Select Game<i></i></h1>
+<section id="games" aria-label="Choose a game"></section>
+<div class="help"><span><kbd>◀</kbd><kbd>▶</kbd> Select</span><span><kbd>Enter</kbd> Play</span></div>
+</main>
+<main id="play" hidden>
+<div id="panel">
+<div class="bar"><button class="small" id="menu">Arcade</button><h2 id="title"></h2><button class="small" id="pause">Pause</button></div>
+<div id="screen"><canvas id="stage" width="800" height="520" aria-label="Game"></canvas>
+<div id="cover"><section><div id="tag"></div><h2 id="heading"></h2><div id="choices"></div><p id="desc"></p><button class="play" id="start"></button><button id="restart" class="small" hidden>Restart</button></section></div></div>
+<div id="controls"></div>
+</div>
+</main>
+<dialog id="cabinet" aria-labelledby="cabtitle"><div class="bar"><h2 id="cabtitle">Trophy case</h2><button id="close" class="small">Close</button></div><div id="medals"></div></dialog><div id="toast" hidden role="status"></div><script src="../midnight-arcade/arcade.js"></script>
+<script src="../midnight-arcade/plus.js"></script>
+<script src="game.js"></script>
+<script>openGame(entry)</script>
+</body></html>
