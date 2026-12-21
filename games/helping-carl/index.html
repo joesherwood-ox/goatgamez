@@ -78,13 +78,19 @@ dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);
 #blackout{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#160b000d,#080300c4 70%,#000e);opacity:0}
 @media(max-height:600px){#intro:has(#chapterPick:not([hidden])) h1{font-size:min(9vw,13vh)}#chapterPick{height:31px;margin-top:5px}}
 @media(max-height:430px){#intro:has(#chapterPick:not([hidden])) p{font-size:14px;line-height:1.2;margin:0}#intro:has(#chapterPick:not([hidden])) .label{display:none}}
+#homeNote{position:absolute;left:7%;bottom:15%;letter-spacing:.22em;font:bold clamp(11px,1.24vw,17px) monospace;text-shadow:0 1px 4px #000;color:#ffe7ce}
+#homeNote i{display:inline-block;width:2.4em;height:2px;background:var(--gold);vertical-align:middle;margin-right:1em}
+#stage:focus{outline:none}
+#mouseStatus{color:#ffd28c;border:1px solid #e6ae55a3;border-radius:4px;text-transform:none;letter-spacing:.02em;font:600 13px Arial,sans-serif;white-space:pre-line;line-height:1.5;min-width:150px}
+#mouseStatus:hover,#mouseStatus:focus-visible{background:#292016;border-color:var(--gold)}
+@media(max-width:700px){#mouseStatus{bottom:17%;max-width:55vw;font-size:12px;padding:6px 8px}}
 </style></head><body>
 <svg style="position:absolute;width:0;height:0"><defs><filter id="wear"><feTurbulence baseFrequency=".32" numOctaves="4" result="grain"/><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -.25"/><feComposite in="SourceGraphic" operator="in"/></filter></defs></svg>
-<div id="stage"></div><div id="blackout"></div>
-<div id="film" hidden><div id="fade"></div><div id="reel"><small>Chapter II</small><strong>The Inkworks</strong></div><div id="dialog"></div><button id="skip">Skip scene [E]</button></div>
+<div id="stage" tabindex="-1" aria-label="3D game"></div><div id="blackout"></div>
+<div id="film" hidden><div id="fade"></div><div id="homeNote"><i></i>HOME &nbsp; / &nbsp; 2:13 AM</div><div id="reel"><small id="act">Chapter II</small><strong id="locationCard">The Inkworks</strong></div><div id="dialog"></div><button id="skip">Skip scene [E]</button></div>
 <div id="slats" hidden></div>
 <div id="hud" hidden><div id="meter"><strong id="count"></strong><small>Generators</small><div id="ticks"></div><span id="chapterMark" hidden>II / THE INKWORKS</span></div>
-<small id="items"></small><button id="pause" aria-label="Pause">Ⅱ</button><div id="mouseStatus" hidden></div><div id="voice"></div><div id="aim"></div><div id="msg"></div><small id="danger"></small><div id="action"></div>
+<small id="items"></small><button id="pause" aria-label="Pause">Ⅱ</button><button id="mouseStatus" hidden aria-live="polite"></button><div id="voice"></div><div id="aim"></div><div id="msg"></div><small id="danger"></small><div id="action"></div>
 <div id="mapBox" hidden><small>Depot 10 • Yellow marks unpowered units</small><canvas id="plan" width="480" height="800"></canvas><small>Blue dot = you &nbsp; / &nbsp; square = crate</small></div>
 <div id="touch"><div id="stick"></div><button id="mapBtn">Map</button><button id="torch">Light</button><button id="pulse">Zap</button><button id="use">Use</button></div></div>
 <section id="menu"><header><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="16" rx="4"/><path d="M4 10h16M12 3v7M8 18l-4 4m12-4 4 4M6 21h12M8 14h1m6 0h1"/></svg>Depot 10</span><button id="sound" aria-label="Toggle sound"></button></header>
@@ -93,8 +99,8 @@ dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);
 <button class="primary" id="start"><svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M6 4l13 8-13 8z"/></svg><span id="playText">Start game</span></button>
 <button id="help"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>How to play</button><button id="chapterPick" hidden>Chapter II • The Inkworks</button></main>
 <main id="instructions" hidden><h2>Night shift</h2><p id="inkTip" hidden>In the Inkworks, dark puddles slow you down and tell Carl where you are. Watch the amber lamps. When they go dark, keep moving or hide in a crate.</p><p>Find the yellow generators. Their noise attracts the robot. Step close to a wooden crate to hide. Wait for his footsteps to fade.</p>
-<dl><dt>WASD / Shift</dt><dd>Move / Sprint</dd><dt>Mouse / Arrows</dt><dd>Start locks your mouse. Move it to look around.</dd><dt>E</dt><dd>Pick up, power up, hide or leave</dd><dt>F</dt><dd>Switch flashlight on or off</dd><dt>Space</dt><dd>Stun the robot within 9 meters</dd><dt>M</dt><dd>Check the map</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
+<dl><dt>WASD / Shift</dt><dd>Move / Sprint</dd><dt>Mouse / Arrows</dt><dd>Move to look. Click the game or press L to lock your mouse.</dd><dt>E</dt><dd>Pick up, power up, hide or leave</dd><dt>F</dt><dd>Switch flashlight on or off</dd><dt>Space</dt><dd>Stun the robot within 9 meters</dd><dt>M</dt><dd>Check the map</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
 <p>Find the flashlight near the entrance. Blue devices by the tracks stun Carl. The map shows three side rooms. Listen for his voice nearby. On touchscreens, drag to look and use the left stick to move.</p>
 <button id="back">Back</button></main>
 <footer><button id="scare">Jump scare <b id="setting">On</b></button><button id="quality">Graphics <b id="qualityName">Smooth</b></button></footer></section>
-<script src="three.min.js"></script><script src="game.js?v=8"></script></body></html>
+<script src="three.min.js"></script><script src="game.js?v=9"></script></body></html>

@@ -609,7 +609,7 @@ const phrases=['I can hear you.','I see you.',"You can’t hide from me.",'Where
 const samples={},spoken=new Set();
 let saying,voiceWait=0,subtitleUntil=0,roomNow='',radioUntil=0,secret=false,lastPhrase=-1;
 function loadVoices(){
- for(let key of ['screech','air','night','see','shut','rail','ink','out',...phrases.map((_,i)=>'line'+i)]){
+ for(let key of ['knocks','hinge','helpme','screech','air','night','see','shut','rail','ink','out',...phrases.map((_,i)=>'line'+i)]){
   fetch('audio/'+key+'.wav').then(r=>r.arrayBuffer()).then(a=>ac.decodeAudioData(a)).then(buffer=>{
    samples[key]=buffer;
    if(key==='air')sample(key,.038,0,true);
@@ -683,7 +683,7 @@ function reset(){silence();resetInk();roomNow='';secret=false;radioUntil=0;voice
  for(let o of things){if(o.special)o.on=false;if(o.g)o.g.visible=true;if(o.lamp)updateGen(o,false)}
  info(chapter===2?'Find the flashlight. Stay off the ink.':'Find the flashlight by the entrance',4);hud()}
 function stop(m){wantsMouse=false;lockAttempt++;mouseStatus('');clearMouse();silence();
- mode=m;document.exitPointerLock?.();keys={};moveX=moveY=0;drag=null;$('slats').hidden=$('mapBox').hidden=$('hud').hidden=true;$('menu').hidden=false;
+ mode=m;releaseMouse();keys={};moveX=moveY=0;drag=null;$('slats').hidden=$('mapBox').hidden=$('hud').hidden=true;$('menu').hidden=false;
  $('title').textContent=m==='pause'?'PAUSED':m==='win'?'POWER ON':'CAUGHT';
  $('caption').textContent=m==='pause'?'helping carl (beta)':m==='win'?'Depot restored':'Signal lost';
  $('playText').textContent=m==='pause'?'Resume':'Play again';
@@ -696,7 +696,15 @@ function stop(m){wantsMouse=false;lockAttempt++;mouseStatus('');clearMouse();sil
  }
  chapterMenu(m);
  if(master)master.gain.value=0}
-function pause(){if(mode==='play')stop('pause')}
+let pausedScene='';
+function watching(){return mode==='home'||mode==='film'}
+function pause(){
+ if(mode!=='play'&&!watching())return;
+ pausedScene=watching()?mode:'';
+ if(pausedScene)$('film').hidden=true;
+ stop('pause');
+ if(pausedScene)$('blurb').textContent='Resume the scene or press E to skip it after resuming.'
+}
 function caught(){
  if(!scares){stop('lost');return}
  silence();sample('screech',.31);mode='grab';shake=0;$('hud').hidden=true;held.visible=false;
@@ -824,7 +832,7 @@ function map(){
  g.translate(hero.x,hero.z);g.rotate(-yaw);g.fillStyle='#50b7ff';g.beginPath();g.arc(0,0,.8,0,2*pi);g.fill();g.fillRect(-.15,-1.8,.3,1.8);g.restore()}
 function toggleMap(){if(mode==='play')$('mapBox').hidden=!$('mapBox').hidden}
 function tick(dt){
- if(!document.pointerLockElement&&(edgeX||edgeY))look(edgeX*dt*2.18,edgeY*dt*1.52);
+ if(!pointerOwner()&&(edgeX||edgeY))look(edgeX*dt*2.18,edgeY*dt*1.52);
  now+=dt;step-=dt;flash=max(0,flash-dt);if(wait>0&&(wait-=dt)<=0)label('msg','');
  let k=code=>+!!keys[code],x=k('KeyD')-k('KeyA')+moveX,y=k('KeyW')-k('KeyS')-moveY,n=max(1,hypot(x,y)),running=(keys.ShiftLeft||keys.ShiftRight||hypot(moveX,moveY)>.89)&&!!(x||y);
  yaw+=dt*2.3*(k('ArrowLeft')-k('ArrowRight'));pitch=max(-1.3,min(1.3,pitch+dt*1.65*(k('ArrowUp')-k('ArrowDown'))));
@@ -847,7 +855,7 @@ const waterCam=new T.PerspectiveCamera();
 let pool,mirrorTime=-1,frameTime=16,slow=0,stable=0;
 function renderGame(dt){
  const u=uniforms;
- if(mode==='play'){
+ if(mode==='play'||watching()){
   frameTime=ease(frameTime,dt*1000,3,dt);
   const scale=renderer.getPixelRatio();
   slow=frameTime>(high?34:24)?slow+dt:0;
@@ -873,58 +881,110 @@ function renderGame(dt){
 
 let last=0,frameId=0;
 function loop(t){
- let dt=clamp((t-last)/1000,.0001,.1);last=t;
- if(mode==='play')tick(dt);else if(mode==='grab')grab(dt);else if(mode==='film')filmTick(dt);else return;
- if(mode==='play'||mode==='grab'||mode==='film'){renderGame(dt);frameId=requestAnimationFrame(loop)}}
+ let dt=clamp((t-last)/1000,.0001,watching()?.65:.1);last=t;
+ if(mode==='play')tick(dt);else if(mode==='grab')grab(dt);else if(mode==='home')homeTick(dt);else if(mode==='film')filmTick(dt);else return;
+ if(mode==='play'||mode==='grab'||mode==='film'||mode==='home'){renderGame(dt);frameId=requestAnimationFrame(loop)}}
 let edgeX=0,edgeY=0,mousePos=null,locked=false;
 function clearMouse(){edgeX=edgeY=0;mousePos=null}
-let wantsMouse=false,lockAttempt=0;
+let wantsMouse=false,lockAttempt=0,lockPending=false;
 function mouseStatus(state){
  const hint=$('mouseStatus');
- hint.hidden=!state;
- hint.textContent=state;
+ hint.hidden=!state;hint.textContent=state
+}
+function canLock(){
+ const stage=$('stage');
+ return !!(stage.requestPointerLock||stage.webkitRequestPointerLock||stage.mozRequestPointerLock)
+}
+function pointerOwner(){
+ return document.pointerLockElement||document.webkitPointerLockElement||document.mozPointerLockElement
+}
+function showRetry(){
+ if(!wantsMouse||mode!=='play'||pointerOwner())return;
+ mouseStatus(canLock()?'Lock Mouse  [L]':'Use mouse edges or arrow keys to turn')
 }
 function lock(){
- const stage=$('stage');
- if(document.pointerLockElement)return;
- wantsMouse=true;
+ if(pointerOwner()||lockPending)return;
+ const stage=$('stage'),request=stage.requestPointerLock||stage.webkitRequestPointerLock||stage.mozRequestPointerLock;
+ wantsMouse=true;clearMouse();
+ if(!request){showRetry();return}
  const attempt=++lockAttempt;
+ lockPending=true;
  function failed(){
-  if(attempt===lockAttempt&&mode==='play'&&!document.pointerLockElement)
-   mouseStatus(stage.requestPointerLock?'Click to lock mouse · Allow mouse control in your browser':'Mouse lock unavailable · Move to the edge to turn')
+  if(attempt!==lockAttempt||pointerOwner())return;
+  lockPending=false;showRetry()
  }
  try{
-  if(!stage.requestPointerLock){setTimeout(failed,0);return}
-  const request=stage.requestPointerLock();
-  request?.catch(failed);
- }catch{setTimeout(failed,0)}
- setTimeout(failed,950)
+  // Request synchronously on the gesture, before any rendering or audio work.
+  stage.focus?.({preventScroll:true});
+  const result=request.call(stage);
+  result?.then?.(()=>{if(pointerOwner())onCapture()},failed);
+ }catch{failed()}
+ setTimeout(failed,1400)
 }
-document.onpointerlockerror=()=>{
- if(wantsMouse&&mode==='play'&&!document.pointerLockElement)mouseStatus('Click to lock mouse · Allow mouse control in your browser')
-};
+function onFailure(){
+ if(!pointerOwner()){lockPending=false;showRetry()}
+}
+function onCapture(){
+ const had=locked;
+ locked=!!pointerOwner();lockPending=false;clearMouse();
+ if(locked){
+  mouseStatus('');
+  if(!had&&mode==='play')info('Mouse locked   •   Esc to pause',1.6);
+  if(mode!=='play'&&mode!=='grab'&&!watching())releaseMouse()
+ }else if(had)pause()
+}
+function releaseMouse(){
+ lockPending=false;
+ const exit=document.exitPointerLock||document.webkitExitPointerLock||document.mozExitPointerLock;
+ if(pointerOwner())exit?.call(document)
+}
+document.onpointerlockerror=onFailure;
+document.onpointerlockchange=onCapture;
+for(const prefix of ['webkit','moz']){
+ window.addEventListener(prefix+'pointerlockchange',onCapture,true);
+ window.addEventListener(prefix+'pointerlockerror',onFailure,true)
+}
+$('mouseStatus').onclick=()=>{if(mode==='play')lock()};
+// A real click anywhere on the game, even during either cinematic, can capture.
+window.addEventListener('mousedown',e=>{
+ if((mode==='play'||watching())&&e.button===0&&!e.sourceCapabilities?.firesTouchEvents&&!e.target?.closest?.('button'))lock()
+},true);
 $('start').onclick=e=>{
  clearMouse();mouseStatus('');wantsMouse=false;
  if(e.pointerType!=='touch'&&(e.pointerType==='mouse'||matchMedia('(any-pointer:fine)').matches)){
   if(e.detail)mousePos={x:e.clientX,y:e.clientY};
   lock()
  }
- try{if(!renderer)init()}catch(err){console.error(err);document.exitPointerLock?.();$('blurb').textContent='3D graphics need WebGL. Try Chrome with hardware acceleration enabled.';renderer=null;return}
- audio();if(mode!=='pause'){selectWorld(nextChapter);reset()}else hud();mode='play';$('menu').hidden=true;$('hud').hidden=false;last=performance.now();if(frameId)cancelAnimationFrame(frameId);frameId=requestAnimationFrame(loop)};
+ try{if(!renderer)init()}catch(err){console.error(err);releaseMouse();$('blurb').textContent='3D graphics need WebGL. Try Chrome with hardware acceleration enabled.';renderer=null;return}
+ const opening=nextChapter===1&&(mode==='menu'||chapter!==1);
+ audio();
+ const resumeScene=mode==='pause'&&pausedScene;
+ if(mode!=='pause'){selectWorld(nextChapter);reset()}else if(!resumeScene)hud();
+ mode=resumeScene||'play';pausedScene='';$('menu').hidden=true;$('hud').hidden=!!resumeScene;
+ if(resumeScene)$('film').hidden=false;
+ else if(opening)startHome();
+ if(!lockPending)showRetry();
+ last=performance.now();if(frameId)cancelAnimationFrame(frameId);frameId=requestAnimationFrame(loop)};
 $('use').onclick=interact;$('torch').onclick=toggle;$('pulse').onclick=zap;$('pause').onclick=pause;$('mapBtn').onclick=toggleMap;
-document.onkeydown=e=>{if(mode==='film'&&!e.repeat&&(e.code==='KeyE'||e.code==='Space')){finishFilm();return}if(mode!=='play')return;keys[e.code]=true;if(e.repeat)return;({KeyE:interact,KeyF:toggle,Space:zap,KeyM:toggleMap,Escape:pause,KeyP:pause})[e.code]?.()};
+document.onkeydown=e=>{
+ if(!watching()&&mode!=='play')return;
+ if(e.code==='KeyL'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){e.preventDefault?.();lock();return}
+ if(watching()){
+  if(e.repeat)return;
+  if(e.code==='KeyE'||e.code==='Space'){e.preventDefault?.();if(wantsMouse)lock();skipStory()}
+  else if(e.code==='Escape'||e.code==='KeyP')pause();
+  return
+ }
+ keys[e.code]=true;if(e.repeat)return;
+ ({KeyE:interact,KeyF:toggle,Space:zap,KeyM:toggleMap,Escape:pause,KeyP:pause})[e.code]?.()
+};
 document.onkeyup=e=>keys[e.code]=false;
 window.onblur=pause;
-document.onpointerlockchange=()=>{
- const hadLock=locked;locked=!!document.pointerLockElement;clearMouse();
- if(locked){mouseStatus('');info('Mouse locked   •   Esc to pause',1.45)}
- if(locked&&mode!=='play'&&mode!=='grab'&&mode!=='film')document.exitPointerLock?.();
- if(hadLock&&!locked)pause()
-};
+window.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function look(x,y){yaw-=x;pitch=max(-1.3,min(1.3,pitch-y))}
 document.onmousemove=e=>{
  if(mode!=='play'||e.sourceCapabilities?.firesTouchEvents)return;
- if(document.pointerLockElement){
+ if(pointerOwner()){
   look(clamp(e.movementX,-400,400)*.0024,clamp(e.movementY,-400,400)*.0024);
   return
  }
@@ -940,10 +1000,10 @@ document.onmousemove=e=>{
 document.onmouseleave=clearMouse;
 $('stage').onpointerdown=e=>{
  if(mode!=='play')return;
- if(e.pointerType==='mouse'){if(!document.pointerLockElement)lock();return}
+ if(e.pointerType==='mouse')return;
  clearMouse();drag=e
 };
-window.addEventListener('pointermove',e=>{if(mode==='play'&&!document.pointerLockElement&&drag&&e.pointerId===drag.pointerId){look((e.clientX-drag.clientX)*.005,(e.clientY-drag.clientY)*.005);drag=e}});
+window.addEventListener('pointermove',e=>{if(mode==='play'&&!pointerOwner()&&drag&&e.pointerId===drag.pointerId){look((e.clientX-drag.clientX)*.005,(e.clientY-drag.clientY)*.005);drag=e}});
 window.onpointerup=window.onpointercancel=e=>{if(e.pointerId===drag?.pointerId)drag=null};
 let stick=$('stick');stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)};
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){let b=stick.getBoundingClientRect();moveX=(e.clientX-b.left-50)/46;moveY=(e.clientY-b.top-50)/46}};
@@ -1232,8 +1292,255 @@ function finishFilm(){
  if(mode!=='film')return;
  filmAudio.forEach(src=>src.stop());filmAudio=[];
  scene.remove(booth);selectWorld(2);reset();clearMouse();
- mode='play';$('film').hidden=true;$('hud').hidden=false;mouseStatus('');
+ mode='play';$('film').hidden=true;$('hud').hidden=false;showRetry();
  info('Chapter II   •   Stay off the ink. Find 10 generators.',5);
  if(document.hidden===true)pause()
 }
-$('skip').onclick=finishFilm;
+function skipStory(){if(mode==='home')endHome();else if(mode==='film')finishFilm()}
+$('skip').onclick=e=>{if(e?.pointerType!=='touch'&&wantsMouse)lock();skipStory()};
+
+// Prologue. A moonlit bedroom and the corridor behind its hinged door.
+let bedroom,homeDoor,homeLight,bulb,haloLight,redGlint,homeTime=0,homeSounds=[];
+function bedroomSet(){
+ bedroom=group(scene);
+ const room=group(bedroom),oak=0x77452b,walnut=0x412a24,cream=0xe0cdab,blue=0x30516a,trim=0x9e9277;
+ homeLight={value:1};
+ const finish=new T.ShaderMaterial({vertexColors:true,uniforms:{noiseTex:uniforms.grain,on:homeLight,eye:uniforms.eye},
+ vertexShader:`
+ varying vec3 P,N,C;
+ void main(){
+  P=(modelMatrix*vec4(position,1.)).xyz; C=color;
+  N=normalize(vec3(vec4(normalMatrix*normal,0.)*viewMatrix));
+  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+ }`,
+ fragmentShader:`
+ uniform sampler2D noiseTex;
+ uniform float on;
+ uniform vec3 eye;
+ varying vec3 P,N,C;
+ void main(){
+  vec3 n=normalize(N);
+  vec2 uv=abs(n.y)>.66?P.xz:vec2(abs(n.x)>.66?P.z:P.x,P.y);
+  float grain=texture2D(noiseTex,uv*vec2(.73,1.83)).r;
+  vec3 base=C*(.77+.44*grain);
+  if(C.r>C.g*1.27)base*=.96+.037*sin(uv.y*263.+6.*grain+sin(uv.x*6.7));
+  if(C.g>C.r*1.15&&C.b>C.r&&P.y>.98&&abs(n.y)<.2){
+   vec2 q=uv*vec2(5.,4.);
+   base*=.89+.055*cos(q.x*6.28)+.07*smoothstep(.32,.48,cos(q.y*6.28)*cos(q.x*6.28));
+  }
+  vec3 d=vec3(-1.46,1.33,1.76)-P;
+  float l2=dot(d,d);
+  float cone=smoothstep(.08,.74,abs(normalize(d).y));
+  vec3 light=vec3(.043,.063,.106)+vec3(1.,.52,.195)*on*(.24+.78*cone)*(.54+.46*max(dot(n,normalize(d)),0.))/(.29+.79*l2);
+  vec3 w=vec3(-2.94,1.84,.08)-P;
+  light+=vec3(.18,.37,.57)*(.23+.77*max(0.,dot(n,normalize(w))))/(1.+.21*dot(w,w));
+  vec2 q=vec2(P.z-.32*P.x+.15,P.y+.39*P.x-.43);
+  float glass=(1.-smoothstep(.79,.96,abs(q.x)))*(1.-smoothstep(.77,.94,abs(q.y)))*smoothstep(.01,.06,abs(q.x))*smoothstep(.01,.06,abs(q.y));
+  light+=vec3(.153,.303,.47)*glass*max(0.,dot(n,vec3(-.72,.52,-.22)));
+  float hall=1.-smoothstep(-2.1,-1.4,P.z);
+  light=mix(light,vec3(.072,.109,.15)*(.49+.48*cos(P.z*3.14))+vec3(.33,.17,.055)*smoothstep(1.2,2.9,P.y),hall);
+  float occlusion=.58+.42*smoothstep(0.,.15,P.y+max(0.,n.y)*.1);
+  vec3 col=base*light*occlusion;
+  col+=vec3(.29,.018,.002)*.033/(.068+dot(P-eye,P-eye));
+  if(P.y<.05)col*=.39+.61*smoothstep(.09,.44,length((P.xz-eye.xz)*vec2(.96,.7)));
+  gl_FragColor=vec4(col,1.);
+ }`});
+ function bake(g){merge(g);g.children.at(-1).material=finish}
+ const plane=(p,x,y,z,w,h,m,angle=0)=>{
+  const obj=new T.Mesh(new T.PlaneGeometry(w,h),m);p.add(obj);obj.rotation.y=angle;return set(obj,x,y,z)
+ };
+ // Recessed panels, chair rail and blue wallpaper.
+ function wall(x,z,length,turn=0){
+  let g=group(room,x,0,z);g.rotation.y=turn;
+  box(g,0,1.5,0,length,3,.11,0x577884);
+  box(g,0,.45,.064,length,.9,.041,walnut);
+  for(let j=-length/2+.055;j<length/2;j+=.42)box(g,j,.45,.092,.042,.9,.055,oak);
+  for(const [y,w] of [[.09,.15],[.84,.053],[.93,.08],[2.88,.07],[2.96,.105]])box(g,0,y,.12,length,w,.127,trim)
+ }
+ wall(-1.91,-1.5,2.3);wall(1.91,-1.5,2.3);wall(0,3.91,6.1,pi);
+ wall(3,1.2,5.4,-pi/2);wall(-3,1.2,5.4,pi/2);
+ for(let k of [-1,1])wall(k*1.19,-4.95,6.9,-k*pi/2);
+ wall(0,-8.36,2.45);
+ box(room,0,2.72,-1.5,1.56,.58,.11,0x577884);
+ box(room,0,3.04,-2.22,6.24,.1,12.48,0x94928a);
+ for(let j=0;j<32;j++)box(room,-2.945+j*.19,-.055,-2.22,.188,.107,12.47,j%3?oak:0x653824);
+ for(let k of [-1,1]){
+  box(room,k*.78,1.24,-1.5,.121,2.48,.29,cream);
+  box(room,k*.85,1.24,-1.38,.04,2.48,.09,trim)
+ }
+ box(room,0,2.47,-1.5,1.8,.13,.32,cream);
+ homeDoor=group(bedroom,.718,0,-1.48);
+ box(homeDoor,-.715,1.2,0,1.43,2.38,.084,oak);
+ for(const x of [-.36,-1.07])for(const y of [.55,1.71]){
+  box(homeDoor,x,y,0,.55,.89,.115,walnut);
+  box(homeDoor,x,y,0,.49,.83,.134,0x74472f)
+ }
+ for(let k of [-1,1]){
+  cyl(homeDoor,-1.268,1.1,k*.075,.12,.08,.12,0xb99455,0,pi/2);
+  ball(homeDoor,-1.268,1.1,k*.146,.117,.126,.115,0xce9d49)
+ }
+ bake(homeDoor);
+ for(let z of [-3.2,-5.7,-7.91]){
+  cyl(room,0,2.93,z,.38,.15,.38,walnut);ball(room,0,2.82,z,.26,.17,.26,bright(0xffba6d));
+  halo(room,0,2.74,z,0xf79d4b,1.6,.53);
+  for(const k of [-1,1]){
+   box(room,k*1.065,1.57,z,.128,.88,.69,oak);
+   box(room,k*.992,1.57,z,.028,.76,.58,trim);
+   box(room,k*.965,1.57,z,.027,.6,.45,blue)
+  }
+ }
+ // Carpet, bed, quilt, pillow and bedside clock.
+ for(const [j,c] of [walnut,0x88432b,trim,0x46241f,0x713629].entries())box(room,0,.003+j*.001,.35,2.57-.153*j,.006,2.49-.153*j,c);
+ for(let j=-8;j<=8;j++)for(let s of [-1,1])box(room,j*.128,.012,.35+s*1.28,.041,.01,.17,trim);
+ for(let k of [-1,1]){
+  box(room,k*.88,.31,2.82,.09,.49,2.13,walnut);
+  box(room,k*.88,.68,3.78,.14,1.36,.15,oak)
+ }
+ box(room,0,.65,3.75,1.78,1.12,.12,oak);
+ box(room,0,.55,2.79,1.77,.37,2.04,cream);
+ ball(room,0,.8,3.43,1.42,.28,.62,0xdac8ad);
+ box(room,0,.752,2.45,1.84,.08,1.49,blue);
+ for(let j=-5;j<=5;j++)box(room,0,.794,2.46+j*.139,1.84,.011,.029,j%2?0x8ba594:0xcaab7d);
+ box(room,-1.43,.395,2.02,.87,.79,.98,walnut);
+ box(room,-1.43,.803,2.02,.94,.071,1.03,oak);
+ for(let j=0;j<3;j++){
+  box(room,-.985,.16+j*.242,2.02,.035,.209,.92,oak);
+  ball(room,-.93,.16+j*.242,2.02,.088,.082,.08,0xd2ab65)
+ }
+ const clock=group(room,-1.25,.964,2.21);clock.rotation.y=1.21;
+ box(clock,0,0,0,.526,.238,.203,0x282631);
+ box(clock,0,.126,0,.23,.027,.124,0x66564b);
+ const digits=paint(256,g=>{
+  g.fillStyle='#090408';g.fillRect(0,0,256,256);
+  g.fillStyle='#ff542b';g.shadowColor='#ed1414';g.shadowBlur=9;g.font='bold 94px monospace';
+  g.save();g.scale(1,2.05);g.fillText('2:13',14,99,221);g.restore()
+ });
+ plane(clock,0,0,.104,.469,.181,new T.MeshBasicMaterial({map:digits}));
+ halo(clock,0,0,.14,0xff310d,.6,.17);
+ cyl(room,-1.46,.862,1.76,.33,.065,.33,0xa58551);
+ cyl(room,-1.46,1.15,1.76,.043,.61,.043,oak);
+ bulb=new T.MeshBasicMaterial({color:0xffcd86,side:T.DoubleSide});
+ const shade=new T.Mesh(new T.CylinderGeometry(.147,.258,.313,28,1,true),bulb);
+ room.add(shade);set(shade,-1.46,1.38,1.76);
+ for(const y of [1.22,1.54])cyl(room,-1.46,y,1.76,y>1.4?.31:.53,.014,y>1.4?.31:.53,oak);
+ haloLight=halo(room,-1.395,1.39,1.849,0xff9945,1.75,.66);
+ // Moonlight, window muntins, curtains and the silhouette of distant pines.
+ const glass=paint(512,g=>{
+  let sky=g.createLinearGradient(0,0,0,512);sky.addColorStop(0,'#082137');sky.addColorStop(1,'#6999af');g.fillStyle=sky;g.fillRect(0,0,512,512);
+  g.fillStyle='#d4e9e5';g.shadowBlur=36;g.shadowColor='#b2ebff';g.beginPath();g.arc(153,104,44,0,pi*2);g.fill();g.shadowBlur=0;
+  for(let j=0;j<25;j++){let x=512*r(),y=128+r()*244;g.fillStyle=j<10?'#21425b':'#0a2031';
+   for(let i=0;i<12;i++){let z=y+21*i,w=14+i*5;g.beginPath();g.moveTo(x,z);g.lineTo(x-w,z+67);g.lineTo(x+w,z+67);g.fill()}}
+  g.fillStyle='#94c4d84a';for(let j=0;j<380;j++)g.fillRect(512*r(),512*r(),1,2+22*r())
+ });
+ plane(room,-2.79,1.74,.08,1.84,1.72,new T.MeshBasicMaterial({map:glass}),pi/2);
+ for(let k of [-1,0,1]){
+  box(room,-2.74,1.74,.08+k*.92,.1,1.79,.061,cream);
+  box(room,-2.74,1.74+k*.86,.08,.1,.071,1.92,cream)
+ }
+ for(let k of [-1,1])for(let i=0;i<7;i++)cyl(room,-2.62+.078*cos(i*2.4),1.46,.08+k*(.82+i*.072),.16,2.62,.16,i%2?blue:0x273847);
+ // Chest of drawers, books, family pictures, and a small model of the depot engine.
+ box(room,2.44,.58,.25,.81,1.16,2.14,walnut);box(room,2.44,1.19,.25,.92,.091,2.19,oak);
+ for(let j=0;j<4;j++){
+  box(room,2.02,.185+j*.269,.25,.058,.236,2.05,oak);
+  for(let k of [-1,1])ball(room,1.96,.185+j*.269,.25+k*.54,.09,.094,.094,0xcfaf6b)
+ }
+ for(let j=0;j<9;j++){
+  const h=.278+.14*sin(3*j);box(room,2.35,1.24+h*.5,.51+j*.085,.3,h,.078,[blue,trim,0x9e4529][j%3]);
+  box(room,2.196,1.24+h*.67,.51+j*.085,.024,.023,.076,cream)
+ }
+ for(let k of [-1,1]){
+  const x=k*1.86;
+  box(room,x,1.77,-1.39,.99,1.23,.11,oak);box(room,x,1.77,-1.325,.883,1.127,.03,cream);
+  box(room,x,1.77,-1.3,.756,.98,.026,blue);cyl(room,x+.138,1.99,-1.277,.255,.021,.255,0xefaa59,0,pi/2);
+  for(let j=0;j<5;j++)box(room,x-.274+j*.143,1.41,-1.264,.139,.226+.12*cos(j*2),.03,walnut)
+ }
+ box(room,-2.12,.34,-.883,1.32,.67,.73,oak);
+ box(room,-2.12,.697,-.883,1.37,.067,.765,walnut);
+ box(room,-2.11,.847,-.871,.963,.12,.258,0x913025);box(room,-2.44,1.007,-.878,.252,.34,.246,0xb55126);
+ cyl(room,-1.977,1.01,-.885,.212,.64,.212,dark,pi/2);cyl(room,-1.79,1.17,-.885,.083,.22,.083,walnut);
+ for(let j=0;j<5;j++)cyl(room,-2.469+.179*j,.812,-.727,.151,.04,.151,0x372929,0,pi/2);
+ bake(room);
+ redGlint=halo(bedroom,0,0,0,0xff230a,.5,.93)
+}
+function startHome(){
+ if(!bedroom)bedroomSet();else scene.add(bedroom);
+ mode='home';homeTime=0;homeSounds=[];clearMouse();keys={};moveX=moveY=0;drag=null;
+ scene.remove(worlds[1].layer);held.visible=false;carlDetail(false);
+ $('hud').hidden=true;$('film').hidden=false;$('reel').style.opacity=0;
+ label('act','Chapter I');label('locationCard','Depot 10');
+ $('homeNote').hidden=false;homeTick(0)
+}
+function homeTick(dt){
+ const t=homeTime+=dt,progress=(a,b)=>smooth(t,a,b),hit=at=>t>=at&&t-dt<at;
+ function cue(at,key,vol,pan=0){
+  if(hit(at)){const source=sample(key,vol,pan);if(source)homeSounds.push(source)}
+ }
+ cue(1.62,'knocks',.49,.42);cue(3.58,'hinge',.28);
+ cue(8.27,'helpme',.58);cue(10.56,'shut',scares?.28:.1);
+ cue(12.88,'shut',.34);cue(14.14,'rail',.21);
+ if(hit(3.85))tone(730,117,.077,.062,'triangle');
+ for(const at of [6.25,6.73,7.22,7.7,8.18,8.64,10.12,11.39,11.84,12.29,12.74,13.19]){
+  if(hit(at))tone(109,29,.226,.067,'triangle')
+ }
+ if(hit(14.65)){tone(127,112,1.5,.059);tone(191,167,1.46,.039)}
+ const turn=progress(1.81,3.41),sit=progress(2.36,4.36),walkIn=progress(5.9,8.98);
+ const grabIn=progress(scares?9.94:9.54,10.57),impact=scares?Math.exp(-abs(t-10.55)*19):0;
+ const carry=progress(10.95,13.91),travel=sin(carry*pi),close=progress(12.12,12.88);
+ homeLight.value=1-.94*progress(3.8,3.95);
+ bulb.color.setRGB(homeLight.value,.58*homeLight.value,.24*homeLight.value);
+ haloLight.material.opacity=homeLight.value*.72;
+ homeDoor.rotation.y=1.46*progress(3.6,5.99)*(1-close);
+ const bob=sin(13*t)*travel;
+ if(t<10.99){
+  cam.position.set(-.09*(1-turn),1.235+.255*sit+.014*sin(t*2.4)-.073*impact,2.65-1.17*sit+.055*impact);
+  cam.rotation.set(-.158*(1-turn)-.046*turn+.039*walkIn+.078*impact,1.225*(1-turn)+.012*sin(t*2)*turn,.038*(1-sit)+.165*grabIn);
+  cam.fov=55+9*turn-6*walkIn+12*grabIn
+ }else{
+  // A blink cuts to a sideways view back at the room as it recedes down the hall.
+  cam.position.set(.1*bob,.84+.061*bob,-1.93-4.48*carry);
+  cam.rotation.set(.101+.018*bob,pi+.039*travel*cos(t*6.5),-.37+.089*travel*sin(6.5*t));
+  cam.fov=72
+ }
+ cam.updateProjectionMatrix();
+ monster.visible=t>=4.8&&t<10.99;
+ const walkAmount=progress(5.96,6.36)*(1-progress(8.53,8.96)),phase=(t-6.25)*6.53;
+ const strideZ=4.33*walkIn,side=.036*walkAmount*sin(phase);
+ set(monster,side,.025*walkAmount*abs(sin(phase)),-3.74+strideZ+.39*grabIn);
+ monster.rotation.set(0,0,0);
+ spine.rotation.set(.056+.089*walkAmount+.04*grabIn,.083*walkAmount*sin(phase),.022*walkAmount*cos(phase));
+ head.rotation.set(-.05+.04*sin(2.25*t)-.11*walkAmount,.045*sin(t*1.83),.095+.23*progress(8.1,8.93)-.31*grabIn);
+ for(const {arm,elbow,hand,fingers,leg,knee,boot,s} of limbs){
+  const swing=s*cos(phase)*walkAmount,lift=max(0,s*sin(phase))*walkAmount;
+  leg.rotation.x=.57*swing-.24*lift;knee.rotation.x=.54*lift;boot.rotation.x=-.43*swing-.12*lift;
+  arm.rotation.set(.09-.57*swing-1.91*grabIn-.18*progress(8.49,9.7),0,s*(.13+.27*sin(grabIn*pi)));
+  elbow.rotation.set(-.23-.22*walkAmount+.14*grabIn,0,0);
+  hand.rotation.set(-.21+.58*grabIn,s*.26,-s*.27*grabIn);
+  fingers.forEach((finger,j)=>finger.rotation.set(.19+.77*progress(10.33,10.69),0,s*(j===0?-.76:(j-2)*.16)))
+ }
+ reveal(0,.065*sin(phase)*walkAmount+.046*sin(t*3),t);
+ head.updateWorldMatrix(true,false);
+ uniforms.eye.value.set(.069,.009,.182).applyMatrix4(head.matrixWorld);
+ redGlint.position.copy(uniforms.eye.value);
+ redGlint.visible=monster.visible;
+ redGlint.material.opacity=(.86+.12*sin(t*6))*(1-.7*walkIn);
+ redGlint.scale.setScalar(.55-.38*walkIn);
+ uniforms.time.value=t;uniforms.lamp.value=.055+.54*walkIn;uniforms.shock.value=0;uniforms.power.value=0;
+ $('homeNote').style.opacity=progress(.35,1.15)*(1-progress(2.4,3.06));
+ label('dialog',t>=8.19&&t<10.23?'“I need your help.”':'');
+ $('fade').style.opacity=max(1-progress(0,.71),progress(scares?10.49:10.13,10.81)*(1-progress(11.04,11.47)),progress(13.05,13.88));
+ $('reel').style.opacity=progress(14.04,14.69)*(1-progress(15.81,16.26));
+ if(t>=16.32)endHome()
+}
+function endHome(){
+ if(mode!=='home')return;
+ homeSounds.forEach(src=>src.stop());homeSounds=[];
+ scene.remove(bedroom);scene.add(worlds[1].layer);monster.visible=false;
+ $('film').hidden=$('homeNote').hidden=true;$('hud').hidden=false;
+ label('act','Chapter II');label('locationCard','The Inkworks');label('dialog','');
+ $('reel').style.opacity=0;$('fade').style.opacity=0;
+ clearMouse();mode='play';cam.fov=73;cam.updateProjectionMatrix();cam.position.set(0,1.6,24);cam.rotation.set(pitch,0,0);
+ uniforms.eye.value.set(bot.x,1.43,bot.z);uniforms.lamp.value=uniforms.time.value=0;
+ showRetry();
+ info('Find the flashlight by the entrance',4);
+ if(document.hidden===true)pause()
+}
