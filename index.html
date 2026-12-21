@@ -142,6 +142,16 @@
 <script>
 const GAMES = [
   {
+    id:'helping-carl',
+    title:'HELPING CARL (beta)',
+    href:'games/helping-carl/',
+    blurb:'Power up 10 generators in a dark train depot. Listen for Carl, hide in crates and find the secret rooms.',
+    img:'assets/thumbnails/helping-carl.webp',
+    tags:['survival','action','horror'],
+    featured:true,
+    added:'2026-12-20'
+  },
+  {
     id:'nitro-dusk',
     title:'Nitro Dusk',
     href:'games/nitro-dusk/',
@@ -345,6 +355,13 @@ const GAMES = [
             <a class="btn" target="_blank" rel="noopener" href="${g.href}">New tab</a>
           </div>
         </div>`;
+      if (g.id === 'helping-carl') {
+        const link = document.createElement('a');
+        link.href = g.href;
+        link.setAttribute('aria-label', 'Play ' + g.title);
+        link.style.cssText = 'position:absolute;inset:0';
+        card.querySelector('.thumb').appendChild(link);
+      }
       grid.appendChild(card);
     }
   }
