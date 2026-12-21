@@ -65,21 +65,36 @@ dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);
 #stage,#slats{cursor:none}#slats{pointer-events:none}
 #mouseStatus{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);text-align:center;padding:9px 16px;background:#060909d9;color:#ffe4b6;max-width:64vw;font-size:14px}
 @media(max-width:420px){footer button:is(#scare,#quality){font-size:10px;gap:6px;letter-spacing:.04em}}
+#film{position:fixed;inset:0;z-index:5;pointer-events:none;background:linear-gradient(black 7%,transparent 7.1% 92.9%,black 93%),radial-gradient(ellipse,transparent 43%,#000a)}
+#fade{position:absolute;inset:0;background:#030302;opacity:0}
+#dialog{position:absolute;bottom:11%;width:100%;text-align:center;text-shadow:0 2px 4px #000,0 0 10px black;font:bold clamp(18px,2vw,28px) Georgia,serif;color:#fff2d3}
+#skip{position:absolute;bottom:2%;right:3vw;padding:6px 10px;pointer-events:auto;font-size:11px}
+#reel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;opacity:0}
+#reel small{color:#f4ad4e;letter-spacing:.42em}
+#reel strong{font:normal min(16vw,23vh) Rail,sans-serif;text-transform:uppercase}
+#chapterPick{width:245px;font-size:12px;color:var(--gold);height:38px;margin-top:8px}
+#chapterPick:hover{color:white}
+#chapterMark{font-size:11px;color:var(--gold);margin-top:8px;display:block}
+#blackout{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#160b000d,#080300c4 70%,#000e);opacity:0}
+@media(max-height:600px){#intro:has(#chapterPick:not([hidden])) h1{font-size:min(9vw,13vh)}#chapterPick{height:31px;margin-top:5px}}
+@media(max-height:430px){#intro:has(#chapterPick:not([hidden])) p{font-size:14px;line-height:1.2;margin:0}#intro:has(#chapterPick:not([hidden])) .label{display:none}}
 </style></head><body>
 <svg style="position:absolute;width:0;height:0"><defs><filter id="wear"><feTurbulence baseFrequency=".32" numOctaves="4" result="grain"/><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -.25"/><feComposite in="SourceGraphic" operator="in"/></filter></defs></svg>
-<div id="stage"></div><div id="slats" hidden></div>
-<div id="hud" hidden><div id="meter"><strong id="count"></strong><small>Generators</small><div id="ticks"></div></div>
+<div id="stage"></div><div id="blackout"></div>
+<div id="film" hidden><div id="fade"></div><div id="reel"><small>Chapter II</small><strong>The Inkworks</strong></div><div id="dialog"></div><button id="skip">Skip scene [E]</button></div>
+<div id="slats" hidden></div>
+<div id="hud" hidden><div id="meter"><strong id="count"></strong><small>Generators</small><div id="ticks"></div><span id="chapterMark" hidden>II / THE INKWORKS</span></div>
 <small id="items"></small><button id="pause" aria-label="Pause">Ⅱ</button><div id="mouseStatus" hidden></div><div id="voice"></div><div id="aim"></div><div id="msg"></div><small id="danger"></small><div id="action"></div>
 <div id="mapBox" hidden><small>Depot 10 • Yellow marks unpowered units</small><canvas id="plan" width="480" height="800"></canvas><small>Blue dot = you &nbsp; / &nbsp; square = crate</small></div>
 <div id="touch"><div id="stick"></div><button id="mapBtn">Map</button><button id="torch">Light</button><button id="pulse">Zap</button><button id="use">Use</button></div></div>
 <section id="menu"><header><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="16" rx="4"/><path d="M4 10h16M12 3v7M8 18l-4 4m12-4 4 4M6 21h12M8 14h1m6 0h1"/></svg>Depot 10</span><button id="sound" aria-label="Toggle sound"></button></header>
-<main id="intro"><div class="label" id="caption">Survival horror</div><h1 id="title">helping carl (beta)</h1>
+<main id="intro"><div class="label" id="caption">Survival horror • 2 chapters</div><h1 id="title">helping carl (beta)</h1>
 <p id="blurb">Power up all 10 generators.<br>Stay out of his sight.</p>
 <button class="primary" id="start"><svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M6 4l13 8-13 8z"/></svg><span id="playText">Start game</span></button>
-<button id="help"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>How to play</button></main>
-<main id="instructions" hidden><h2>Night shift</h2><p>Find the yellow generators. Their noise attracts the robot. Step close to a wooden crate to hide. Wait for his footsteps to fade.</p>
+<button id="help"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>How to play</button><button id="chapterPick" hidden>Chapter II • The Inkworks</button></main>
+<main id="instructions" hidden><h2>Night shift</h2><p id="inkTip" hidden>In the Inkworks, dark puddles slow you down and tell Carl where you are. Watch the amber lamps. When they go dark, keep moving or hide in a crate.</p><p>Find the yellow generators. Their noise attracts the robot. Step close to a wooden crate to hide. Wait for his footsteps to fade.</p>
 <dl><dt>WASD / Shift</dt><dd>Move / Sprint</dd><dt>Mouse / Arrows</dt><dd>Start locks your mouse. Move it to look around.</dd><dt>E</dt><dd>Pick up, power up, hide or leave</dd><dt>F</dt><dd>Switch flashlight on or off</dd><dt>Space</dt><dd>Stun the robot within 9 meters</dd><dt>M</dt><dd>Check the map</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
 <p>Find the flashlight near the entrance. Blue devices by the tracks stun Carl. The map shows three side rooms. Listen for his voice nearby. On touchscreens, drag to look and use the left stick to move.</p>
 <button id="back">Back</button></main>
 <footer><button id="scare">Jump scare <b id="setting">On</b></button><button id="quality">Graphics <b id="qualityName">Smooth</b></button></footer></section>
-<script src="three.min.js"></script><script src="game.js?v=7"></script></body></html>
+<script src="three.min.js"></script><script src="game.js?v=8"></script></body></html>

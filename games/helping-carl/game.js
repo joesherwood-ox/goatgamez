@@ -7,13 +7,13 @@ function group(parent,x=0,y=0,z=0){let g=new T.Group();parent.add(g);return set(
 function paint(n,fn){let c=document.createElement('canvas');c.width=c.height=n;fn(c.getContext('2d'),n);let a=new T.CanvasTexture(c);a.wrapS=a.wrapT=T.RepeatWrapping;return a}
 let grain=paint(512,(g,n)=>{g.fillStyle='#999';g.fillRect(0,0,n,n);for(let i=0;i<43000;i++){let w=.5+r()**6*33;g.fillStyle='rgba('+ (r()<.5?'0,0,0':'255,255,255')+','+(.25/w**.45)+')';g.fillRect(r()*n,r()*n,w,w*(.25+r()))}});
 const glowTex=paint(128,g=>{let a=g.createRadialGradient(64,64,0,64,64,64);[1,.45,.11,0].forEach((v,i)=>a.addColorStop([0,.09,.42,1][i],'rgba(255,255,255,'+v+')'));g.fillStyle=a;g.fillRect(0,0,128,128)});
-const uniforms={reflectFloor:{value:false},bounce:{value:grain},waterMatrix:{value:new T.Matrix4()},walls:{value:new T.TextureLoader().load("walls.webp")},atlas:{value:new T.TextureLoader().load("surfaces.webp")},ao:{value:null},grain:{value:grain},lamp:{value:0},power:{value:0},time:{value:0},shock:{value:0},eye:{value:new V()}};
+const uniforms={inkLevel:{value:0},reflectFloor:{value:false},bounce:{value:grain},waterMatrix:{value:new T.Matrix4()},walls:{value:new T.TextureLoader().load("walls.webp")},atlas:{value:new T.TextureLoader().load("surfaces.webp")},ao:{value:null},grain:{value:grain},lamp:{value:0},power:{value:0},time:{value:0},shock:{value:0},eye:{value:new V()}};
 let mat=new T.ShaderMaterial({uniforms,vertexColors:true,vertexShader:`
 varying vec3 P,N,C;
 void main(){P=(modelMatrix*vec4(position,1.)).xyz;N=normalize(vec3(vec4(normalMatrix*normal,0.)*viewMatrix));C=color;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
 fragmentShader:`
 varying vec3 P,N,C;
-uniform bool reflectFloor;
+uniform float inkLevel;uniform bool reflectFloor;
 uniform sampler2D grain,atlas,ao,bounce,walls;uniform mat4 waterMatrix;
 uniform float time,lamp,power,shock;
 uniform vec3 eye;
@@ -25,7 +25,7 @@ void main(){
  float annex=smoothstep(26.1,27.8,abs(P.z));
  float flicker=1.-.15*pow(max(0.,sin(time*3.13+floor(P.z/10.))),18.)*(.5+.5*sin(38.*time));
  bool ground=P.y<.01&&n.y>.95;
- if(cameraPosition.y<0.&&P.y<.016)discard;
+ if(reflectFloor&&cameraPosition.y<0.&&P.y<.016)discard;
  bool brick=(abs(P.x)>22.96||(abs(P.z)>26.96&&abs(P.z)<27.44&&P.y>.05))&&P.y<9.85;
  vec3 wallCol=vec3(0.);
  bool wood=abs(C.g-C.b)>.128&&C.r>.50&&C.g>.33&&C.g<.63&&C.b>.15;
@@ -95,7 +95,11 @@ void main(){
  }
  col*=.74+.26*smoothstep(0.,.65,P.y);col=pow(max(vec3(0.),col),vec3(1.09));
  float fog=1.-exp(-.00144*l*l-.017*l);col+=.044*vec3(.67,.92,1.)*beam*lamp*smoothstep(.5,8.,l);
- gl_FragColor=vec4(mix(col,vec3(.018,.102,.119)+.043*power,fog),1.);
+ vec3 cold=mix(col,vec3(.018,.102,.119)+.043*power,fog);
+ float paper=dot(col,vec3(.36,.52,.12));
+ vec3 warm=mix(col*vec3(1.38,.85,.48),paper*vec3(1.42,1.03,.64),.56);
+ warm+=.065*vec3(1.,.44,.09)*spot;
+ gl_FragColor=vec4(mix(cold,mix(warm,vec3(.123,.061,.027)+.027*power,fog),inkLevel),1.);
 }`});
 const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,20,14),tube=new T.CylinderGeometry(.5,.5,1,20);
 let fixed,monster,head,mask,metal,held,dust;
@@ -548,7 +552,8 @@ $('quality').onclick=()=>{
  if(renderer)size()
 };
 function init(){
- renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.domElement.className='scene';$('stage').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x101f28);scene.fog=new T.FogExp2(0x0c1c24,.042);cam=new T.PerspectiveCamera(73,1,.035,90);scene.add(cam);cam.rotation.order='YXZ';size();window.addEventListener('resize',size);warehouse();buildNavigation();buildBot();
+ renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.domElement.className='scene';$('stage').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x101f28);scene.fog=new T.FogExp2(0x0c1c24,.042);cam=new T.PerspectiveCamera(73,1,.035,90);scene.add(cam);cam.rotation.order='YXZ';size();window.addEventListener('resize',size);warehouse();buildNavigation();
+ worlds[1]=collectWorld(scene.children.filter(o=>o!==cam));buildBot();
 }
 function free(x,z,p=.33){return abs(x)<22.5&&roomZone(x,z,p)&&!blocks.some(o=>abs(x-o.x)<o.w+p&&abs(z-o.z)<o.d+p)}
 function clear(a,b,p=.03){let n=Math.ceil(dist(a,b)*4);for(let i=1;i<n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,p))return false;return true}
@@ -577,22 +582,23 @@ function findPath(goal){
 function label(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value}
 let target=null,repath=0,patrol=0,chasing=false;
 function hunt(dt,running){
- let prior={...bot},d=dist(bot,hero),visible=!hidden&&d<(light?17:12)+power*.42&&clear(bot,hero),heard=running&&!hidden&&d<13;
+ let prior={...bot},d=dist(bot,hero),visible=!hidden&&d<(light?17:12)+power*.42+(chapter===2?2:0)&&clear(bot,hero),heard=running&&!hidden&&d<(chapter===2?17:13);
  stun=max(0,stun-dt);alert=max(0,alert-dt);repath-=dt;beat-=dt;
- if(visible||heard){target={...hero};alert=4.3}
+ if(visible||heard){target={...hero};alert=chapter===2?5.7:4.3}
  chasing=alert>0&&!stun&&!hidden;dialogue(d,visible,heard);
  label('danger',hidden?'Hidden':stun?'Robot stunned':visible?'He sees you':chasing?'Searching':d<8?'Footsteps nearby':'');
  if(!stun){
  if(beat<=0&&d<16){tone(89,26,.14,.15*(1-d/16));tone(560,155,.06,.023*(1-d/16),'triangle');beat=chasing?.31:.54}
  if(radioUntil>now&&!visible&&!heard){target={x:-14,z:-33};alert=radioUntil-now}
+ if(chapter===2&&now<4&&!alert){animateCarl(dt,0,false);return}
  if(!target||(!alert&&(dist(bot,target)<1.4||patrol<now))){
  do target={x:r()*42-21,z:r()*48-24};while(!free(target.x,target.z,.8)||dist(target,bot)<8);patrol=now+19;repath=0}
  const direct=clear(bot,target,.32);
  if(direct)repath=0;
- else if(repath<=0){findPath(target);repath=.45}
+ else if(repath<=0){findPath(target);repath=chapter===2?.28:.45}
  let next=direct?target:route[0];
  if(next){
- let dx=next.x-bot.x,dz=next.z-bot.z,l=hypot(dx,dz),v=min(l,dt*(chasing?3.06+power*.145:1.83));
+ let dx=next.x-bot.x,dz=next.z-bot.z,l=hypot(dx,dz),v=min(l,dt*(chapter===2?(chasing?3.67+power*.139:2.27):(chasing?3.06+power*.145:1.83)));
  if(l>.01){heading=Math.atan2(dx,dz);bot.x+=dx*v/l;bot.z+=dz*v/l}
  if(l<.15&&next===route[0])route.shift()}
  if(!hidden&&d<1.03&&clear(bot,hero)){caught();return}
@@ -603,7 +609,7 @@ const phrases=['I can hear you.','I see you.',"You can’t hide from me.",'Where
 const samples={},spoken=new Set();
 let saying,voiceWait=0,subtitleUntil=0,roomNow='',radioUntil=0,secret=false,lastPhrase=-1;
 function loadVoices(){
- for(let key of ['screech','air',...phrases.map((_,i)=>'line'+i)]){
+ for(let key of ['screech','air','night','see','shut','rail','ink','out',...phrases.map((_,i)=>'line'+i)]){
   fetch('audio/'+key+'.wav').then(r=>r.arrayBuffer()).then(a=>ac.decodeAudioData(a)).then(buffer=>{
    samples[key]=buffer;
    if(key==='air')sample(key,.038,0,true);
@@ -670,18 +676,25 @@ function hud(){
  $('count').textContent=power+' / 10';$('ticks').innerHTML=units.map(u=>'<i class="'+(u.on?'on':'')+'"></i>').join('');
  $('items').textContent=(got?'Flashlight '+(light?'ON':'OFF')+'  [F]\n':'')+(ammo?'Stun × '+ammo+'  [SPACE]\n':'')+'Map  [M]';$('slats').hidden=!hidden;held.visible=got&&light&&!hidden}
 function updateGen(u,on){u.started=now;u.exhaust.visible=false;u.motor.position.y=0;u.on=on;u.lamp.material.color.set(on?0x60ffc1:0xffae22);u.glow.material.color.set(on?0x21ffaf:0xff9800)}
-function reset(){silence();roomNow='';secret=false;radioUntil=0;voiceWait=1.2;spoken.clear();lastPhrase=-1;$('stage').style.filter='';
+function reset(){silence();resetInk();roomNow='';secret=false;radioUntil=0;voiceWait=1.2;spoken.clear();lastPhrase=-1;$('stage').style.filter='';
  Object.assign(hero,{x:0,z:24});Object.assign(bot,{x:0,z:-18});target=null;route.length=0;patrol=0;
  power=alert=stun=ammo=now=walk=beat=flash=yaw=repath=step=shake=0;pitch=-.14;got=light=hidden=false;nearest=null;
  stride=pace=rush=slump=heading=lean=swivel=bob=duck=zoom=lagX=lagY=lastYaw=liftTorch=0;lastPitch=pitch;monster.rotation.y=0;reveal(0,0,0);
  for(let o of things){if(o.special)o.on=false;if(o.g)o.g.visible=true;if(o.lamp)updateGen(o,false)}
- info('Find the flashlight by the entrance',4);hud()}
+ info(chapter===2?'Find the flashlight. Stay off the ink.':'Find the flashlight by the entrance',4);hud()}
 function stop(m){wantsMouse=false;lockAttempt++;mouseStatus('');clearMouse();silence();
  mode=m;document.exitPointerLock?.();keys={};moveX=moveY=0;drag=null;$('slats').hidden=$('mapBox').hidden=$('hud').hidden=true;$('menu').hidden=false;
  $('title').textContent=m==='pause'?'PAUSED':m==='win'?'POWER ON':'CAUGHT';
  $('caption').textContent=m==='pause'?'helping carl (beta)':m==='win'?'Depot restored':'Signal lost';
  $('playText').textContent=m==='pause'?'Resume':'Play again';
  $('blurb').textContent=m==='win'?'All 10 generators are running. You made it!':power+' of 10 generators running.';
+ $('blackout').style.opacity=0;
+ if(chapter===2){
+  $('caption').textContent='Chapter II  /  The Inkworks';
+  $('playText').textContent=m==='pause'?'Resume':m==='win'?'Replay Chapter II':'Retry Chapter II';
+  if(m==='win'){$('title').textContent='DAYBREAK';$('blurb').textContent='The presses stop. The lift carries you back into the sunlight. You escaped Carl!'}
+ }
+ chapterMenu(m);
  if(master)master.gain.value=0}
 function pause(){if(mode==='play')stop('pause')}
 function caught(){
@@ -788,22 +801,23 @@ function grab(dt){
 }
 function interact(){
  if(mode!=='play')return;
- if(hidden){hidden=false;info('Back in the depot');hud();return}
+ if(hidden){hidden=false;info(chapter===2?'Back in the Inkworks':'Back in the depot');hud();return}
  let o=nearest;if(!o){info('Move closer to use something');return}
  if(o.special){specialUse(o);return}
  if(o.g){o.g.visible=false;if(o.type.includes('Flash')){got=light=true;info('Flashlight on  •  F to switch')}else{ammo+=3;info('3 stun charges  •  Space to fire')}tone(330,880,.26)}
  else if(o.lamp){if(o.on)return;updateGen(o,true);power++;tone(61,160,1,.16,'triangle');tone(238,567,.59);target={...hero};alert=6;patrol=now+16;repath=0;info('Generator running. He heard that!');
- if(power===10){stop('win');return}}
+ if(power===10){if(chapter===1)beginFilm();else stop('win');return}}
  else {hidden=true;alert=0;target=null;info('Stay still until he passes');tone(100,28,.38,.18)}
  nearest=null;hud()}
 function toggle(){if(mode!=='play'||hidden)return;if(!got)return info('Find the flashlight near the entrance');light=!light;tone(400,63,.09);hud()}
-function zap(){if(mode!=='play'||hidden)return;if(!ammo)return info('Look for a blue stun device');if(dist(hero,bot)>9||!clear(hero,bot))return info('No robot in range');ammo--;flash=.38;stun=6;alert=0;target=null;tone(890,60,.56,.1,'sawtooth');hud()}
+function zap(){if(mode!=='play'||hidden)return;if(!ammo)return info('Look for a blue stun device');if(dist(hero,bot)>9||!clear(hero,bot))return info('No robot in range');ammo--;flash=.38;stun=chapter===2?3.6:6;alert=0;target=null;tone(890,60,.56,.1,'sawtooth');hud()}
 function map(){
  let g=$('plan').getContext('2d');g.fillStyle='#0f1f21';g.fillRect(0,0,480,800);g.save();g.translate(240,400);g.scale(10,10);g.lineWidth=.1;g.strokeStyle='#90a39e';g.strokeRect(-23,-27,46,54);
  for(let q of rooms){
  g.strokeStyle='#95ccd5';g.strokeRect(q.x-5,q.s*27,10,q.s*9);
  g.fillStyle='#55dede';g.fillRect(q.x-1.6,q.s*27-.16,3.2,.32);
  g.fillStyle='#c6e4df';g.font='bold 1.2px monospace';g.textAlign='center';g.fillText(q.name,q.x,q.s*38+.38)}
+ if(chapter===2)for(const [x,z,w,h] of spills){g.fillStyle='#844128';g.beginPath();g.ellipse(x,z,w,h,0,0,2*pi);g.fill()}
  for(let b of blocks){g.fillStyle='#465453';g.fillRect(b.x-b.w,b.z-b.d,2*b.w,2*b.d)}
  for(let b of boxes){g.strokeStyle='#b3956a';g.strokeRect(b.x-1,b.z-1,2,2)}
  for(let o of things)if(o.special&&o.special!=='poster'&&!o.on){g.fillStyle='#59e0ff';g.fillRect(o.x-.5,o.z-.5,1,1)}else if(o.lamp||o.g?.visible){g.fillStyle=o.on?'#55c399':o.lamp||o.type.includes('Flash')?'#ffbc42':'#67dbff';g.beginPath();g.arc(o.x,o.z,o.lamp?.84:.42,0,2*pi);g.fill()}
@@ -815,10 +829,10 @@ function tick(dt){
  let k=code=>+!!keys[code],x=k('KeyD')-k('KeyA')+moveX,y=k('KeyW')-k('KeyS')-moveY,n=max(1,hypot(x,y)),running=(keys.ShiftLeft||keys.ShiftRight||hypot(moveX,moveY)>.89)&&!!(x||y);
  yaw+=dt*2.3*(k('ArrowLeft')-k('ArrowRight'));pitch=max(-1.3,min(1.3,pitch+dt*1.65*(k('ArrowUp')-k('ArrowDown'))));
  if(!hidden&&(x||y)){
- let a=dt*(running?5.35:3.02)/n,dx=a*(x*cos(yaw)-y*sin(yaw)),dz=a*(-x*sin(yaw)-y*cos(yaw));
+ let a=dt*(running?5.35:3.02)*(inInk?.64:1)/n,dx=a*(x*cos(yaw)-y*sin(yaw)),dz=a*(-x*sin(yaw)-y*cos(yaw));
  if(free(hero.x+dx,hero.z))hero.x+=dx;if(free(hero.x,hero.z+dz))hero.z+=dz;
  walk+=dt*(running?15:10);if(step<0){tone(122,39,.12,.05,'triangle');step=running?.29:.46}}
- movie(dt,x||y,running);roomFrame();
+ movie(dt,x||y,running);roomFrame();if(chapter===2)inkTick(dt);
  nearest=null;let best=99;
  for(let o of things){
  if(o.g){if(!o.g.visible)continue;o.g.rotation.y=now;o.g.position.y=.917+.031*sin(now*3)}
@@ -850,7 +864,7 @@ function renderGame(dt){
  waterCam.copy(cam,false);waterCam.position.y*=-1;waterCam.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');
  waterCam.updateMatrixWorld(true);
  u.waterMatrix.value.multiplyMatrices(waterCam.projectionMatrix,waterCam.matrixWorldInverse);
- u.bounce.value=grain;
+ u.bounce.value=grain;u.reflectFloor.value=true;
  renderer.setRenderTarget(pool);renderer.render(scene,waterCam);renderer.setRenderTarget(null);
  u.bounce.value=pool.texture;u.reflectFloor.value=true;
  }
@@ -860,8 +874,8 @@ function renderGame(dt){
 let last=0,frameId=0;
 function loop(t){
  let dt=clamp((t-last)/1000,.0001,.1);last=t;
- if(mode==='play')tick(dt);else if(mode==='grab')grab(dt);else return;
- if(mode==='play'||mode==='grab'){renderGame(dt);frameId=requestAnimationFrame(loop)}}
+ if(mode==='play')tick(dt);else if(mode==='grab')grab(dt);else if(mode==='film')filmTick(dt);else return;
+ if(mode==='play'||mode==='grab'||mode==='film'){renderGame(dt);frameId=requestAnimationFrame(loop)}}
 let edgeX=0,edgeY=0,mousePos=null,locked=false;
 function clearMouse(){edgeX=edgeY=0;mousePos=null}
 let wantsMouse=false,lockAttempt=0;
@@ -896,15 +910,15 @@ $('start').onclick=e=>{
   lock()
  }
  try{if(!renderer)init()}catch(err){console.error(err);document.exitPointerLock?.();$('blurb').textContent='3D graphics need WebGL. Try Chrome with hardware acceleration enabled.';renderer=null;return}
- audio();if(mode!=='pause')reset();else hud();mode='play';$('menu').hidden=true;$('hud').hidden=false;last=performance.now();if(frameId)cancelAnimationFrame(frameId);frameId=requestAnimationFrame(loop)};
+ audio();if(mode!=='pause'){selectWorld(nextChapter);reset()}else hud();mode='play';$('menu').hidden=true;$('hud').hidden=false;last=performance.now();if(frameId)cancelAnimationFrame(frameId);frameId=requestAnimationFrame(loop)};
 $('use').onclick=interact;$('torch').onclick=toggle;$('pulse').onclick=zap;$('pause').onclick=pause;$('mapBtn').onclick=toggleMap;
-document.onkeydown=e=>{if(mode!=='play')return;keys[e.code]=true;if(e.repeat)return;({KeyE:interact,KeyF:toggle,Space:zap,KeyM:toggleMap,Escape:pause,KeyP:pause})[e.code]?.()};
+document.onkeydown=e=>{if(mode==='film'&&!e.repeat&&(e.code==='KeyE'||e.code==='Space')){finishFilm();return}if(mode!=='play')return;keys[e.code]=true;if(e.repeat)return;({KeyE:interact,KeyF:toggle,Space:zap,KeyM:toggleMap,Escape:pause,KeyP:pause})[e.code]?.()};
 document.onkeyup=e=>keys[e.code]=false;
 window.onblur=pause;
 document.onpointerlockchange=()=>{
  const hadLock=locked;locked=!!document.pointerLockElement;clearMouse();
  if(locked){mouseStatus('');info('Mouse locked   •   Esc to pause',1.45)}
- if(locked&&mode!=='play'&&mode!=='grab')document.exitPointerLock?.();
+ if(locked&&mode!=='play'&&mode!=='grab'&&mode!=='film')document.exitPointerLock?.();
  if(hadLock&&!locked)pause()
 };
 function look(x,y){yaw-=x;pitch=max(-1.3,min(1.3,pitch-y))}
@@ -935,3 +949,291 @@ let stick=$('stick');stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){let b=stick.getBoundingClientRect();moveX=(e.clientX-b.left-50)/46;moveY=(e.clientY-b.top-50)/46}};
 stick.onlostpointercapture=()=>moveX=moveY=0;
 
+
+// Chapter II. Keep only the active level in the render tree.
+let chapter=1,nextChapter=1,unlocked=false,inInk=false,inkWarning=0,darkAt=0;
+const worlds={},lists=[blocks,units,things,boxes,steam,air,rooms],drums=[],lamps=[];
+const spills=[[-4,16,2.3,1.55],[13,17,2.7,2],[-14,8,2.4,2],[4,4,2,2.7],[-4,-7,2.9,2],[-17,-16,2.7,1.65],[14,-4,3,1.4],[8,-10,2,1.7],[1,-20,3,1.6]];
+try{unlocked=localStorage.getItem('hc.inkworks')==='open'}catch{}
+function chapterMenu(state){
+ nextChapter=chapter;
+ $('chapterPick').hidden=!unlocked||state==='pause';
+ $('chapterPick').textContent=chapter===2?'Play Chapter I':'Play Chapter II';
+ $('inkTip').hidden=!unlocked
+}
+chapterMenu('menu');
+$('chapterPick').onclick=e=>{nextChapter=chapter===1?2:1;$('start').onclick(e)};
+function collectWorld(nodes){
+ const layer=group(scene);
+ for(const node of nodes)layer.add(node);
+ return {layer,fixed,dust,ao:uniforms.ao.value,lists:lists.map(a=>a.slice())}
+}
+function selectWorld(n){
+ if(n!==chapter){
+  scene.remove(worlds[chapter].layer);
+  if(!worlds[n]){
+   const before=new Set(scene.children);
+   lists.forEach(a=>a.length=0);
+   buildPressHall();
+   worlds[n]=collectWorld(scene.children.filter(o=>!before.has(o)))
+  }else{
+   const w=worlds[n];scene.add(w.layer);fixed=w.fixed;dust=w.dust;uniforms.ao.value=w.ao;
+   lists.forEach((a,i)=>{a.length=0;a.push(...w.lists[i])})
+  }
+  chapter=n;buildNavigation()
+ }
+ uniforms.inkLevel.value=chapter===2?1:0;
+ uniforms.reflectFloor.value=false;mirrorTime=-1;
+ scene.background.set(chapter===2?0x1c1006:0x101f28);
+ $('chapterMark').hidden=chapter===1;
+ $('inkTip').hidden=!unlocked;
+ nextChapter=n
+}
+function resetInk(){
+ inInk=false;inkWarning=0;darkAt=16;$('blackout').style.opacity=0;
+ if(chapter===2){for(const lamp of lamps)lamp.visible=true;for(const {roll} of drums)roll.rotation.x=0}
+}
+// Original Night Owl Press woodcut, printed onto the walls and paper feeds.
+function woodcut(){
+ return paint(512,(g,n)=>{
+  const black='#20170e',paper='#d9ae68';
+  const oval=(x,y,w,h,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,0,0,2*pi);g.fill()};
+  g.fillStyle=paper;g.fillRect(0,0,n,n);g.strokeStyle=black;g.lineWidth=9;g.strokeRect(13,13,486,486);
+  g.lineWidth=2;g.strokeRect(22,22,468,468);
+  for(let i=0;i<48;i++){
+   g.save();g.translate(256,244);g.rotate(i*pi/24);g.fillStyle='#a86b30';g.fillRect(-3,91,6,91);g.restore()
+  }
+  oval(256,279,139,135,black);
+  for(const s of [-1,1]){
+   g.fillStyle=black;g.beginPath();g.moveTo(256,174);g.lineTo(256+164*s,112);g.lineTo(256+131*s,265);g.fill();
+   oval(256+63*s,232,63,64,paper);oval(256+63*s,232,48,48,black);oval(256+63*s,228,11,19,'#db5623');
+   for(let i=0;i<6;i++)oval(256+s*(24+i*16),339+20*cos(i*.72),5,14,paper)
+  }
+  g.fillStyle=paper;g.beginPath();g.moveTo(234,285);g.lineTo(278,285);g.lineTo(256,321);g.fill();
+  g.fillStyle=black;g.font='900 56px Georgia';g.textAlign='center';g.fillText('NIGHT OWL',256,82,410);
+  g.font='bold 39px monospace';g.fillText('PRINT WORKS',256,467,425);
+  for(let i=0;i<10000;i++){g.fillStyle=i%2?'#130e0744':'#eecb8622';g.fillRect(r()*512,r()*512,1+r()*4,1+r())}
+ })
+}
+function buildPressHall(){
+ fixed=group(scene);
+ rooms.push({x:-14,s:-1,name:'RADIO BOOTH',kind:'radio'},{x:14,s:1,name:'TOOL ROOM',kind:'locker'});
+ const brass=0xab6526,black=0x17130f,ivory=0xcdb484;
+ const logo=new T.MeshBasicMaterial({map:woodcut(),color:0xcaa574,side:T.DoubleSide});
+ function print(x,y,z,size,angle=0){
+  let m=new T.Mesh(new T.PlaneGeometry(size,size),logo);fixed.add(m);m.rotation.y=angle;set(m,x,y,z)
+ }
+ box(fixed,0,-.12,0,46,.24,54,0x775435);box(fixed,0,6.55,0,46,.32,54,dark);
+ for(const side of [-1,1]){
+  doorWall(side);box(fixed,23.2*side,3.2,0,.4,6.4,54,0x854721);
+  for(let z=-24;z<=24;z+=8){
+   box(fixed,22.81*side,3.1,z,.44,6.2,.46,black);
+   for(let j=0;j<3;j++)cyl(fixed,side*(22.4-j*.42),4.81+j*.43,z,.3,8,.3,j===1?brass:dark,0,pi/2);
+   if(z<24)print(side*22.92,2.5,z+4,3.4,-side*pi/2)
+  }
+  for(let z of [-18,0,18]){
+   const x=side*8,h=z===0?12:10;
+   solid(x,z,.8,h);box(fixed,x,1.98,z,.64,3.96,h,0x49301d);
+   for(let j=0;j<=h;j++)box(fixed,x,2,z-h/2+j,.78,4.05,.075,black);
+   for(let y of [.28,2.96,3.86])box(fixed,x,y,z,.81,.09,h,brass);
+   for(let k of [-1,1])print(x+.42*k,1.73,z,2.19,k*pi/2);
+   for(let k of [-1,1])cyl(fixed,x,4.46,z+k*h*.25,.42,h/2,.42,brass,0,pi/2)
+  }
+  for(const z of [-20,-2,18]){
+   let x=side*19;
+   solid(x,z,3.6,3.6);cyl(fixed,x,2.45,z,3.58,4.9,3.58,black);
+   for(const y of [.25,1.1,3.7,4.75])cyl(fixed,x,y,z,3.7,.14,3.7,brass);
+   for(let k=0;k<10;k++)box(fixed,x+1.8*sin(k*.628),2.55,z+1.8*cos(k*.628),.071,2.87,.071,steel);
+   sign(fixed,x,2.44,z+1.86,'INK',1.49,.76);
+   pipe(fixed,[[x,4.92,z],[x,5.65,z],[x-side*2,5.88,z],[x-side*5,5.87,z]],.21,brass)
+  }
+ }
+ function press(x,z,id){
+  solid(x,z,5.2,4.4);box(fixed,x,.42,z,5.2,.84,4.4,black);
+  for(let side of [-1,1]){
+   box(fixed,x+side*2.25,1.76,z,.66,3.51,4.31,0x624322);
+   for(let j of [-1,1]){
+    box(fixed,x+side*2.25,1.66,z+j*2.18,.49,3.31,.09,brass);
+    for(let k=0;k<7;k++)cyl(fixed,x+side*2.25,.27+k*.45,z+j*2.25,.09,.11,.09,steel,0,pi/2);
+   }
+   let roll=group(scene,x,2.25,z+side*1.25);drums.push({roll,side});
+   cyl(roll,0,0,0,1.4,3.87,1.4,ivory,pi/2);
+   for(let j=0;j<8;j++)box(roll,0,.703*cos(j*pi/4),.703*sin(j*pi/4),3.85,.04,.04,black);
+   merge(roll);
+   cyl(fixed,x,1.12,z+side*1.48,.63,3.84,.63,dark,pi/2);
+   sign(fixed,x,.5,z+side*2.23,'PRESS 0'+id,2.45,.51,side===1?0:pi);
+   for(let i=0;i<8;i++)box(fixed,x+side*2.61,1.8,z-1.49+i*.413,.15,1.33,.18,black);
+  }
+  box(fixed,x,3.41,z,5.2,.34,4.45,black);
+  box(fixed,x,4.93,z,1.71,2.94,.05,ivory);
+  print(x,4.85,z+.036,1.64);print(x,4.85,z-.036,1.64,pi)
+ }
+ [[0,13],[0,-11],[-14,-7],[14,9],[14,-16],[-14,19]].forEach(([x,z],i)=>press(x,z,i+1));
+ for(let z=-24;z<=24;z+=6){
+  box(fixed,0,5.92,z,46,.4,.39,iron);
+  for(const x of [-14,0,14]){
+   cyl(fixed,x,5.61,z,.11,.81,.11,black);cyl(fixed,x,5.16,z,1.16,.2,1.16,brass);
+   cyl(fixed,x,5.02,z,.85,.11,.85,bright(0xffbb53));
+   lamps.push(halo(fixed,x,4.99,z,0xff9024,5,.62));
+   for(let side of [-1,1])box(fixed,x+side*3,.015,z,.09,.02,4.81,brass)
+  }
+ }
+ for(let k of [-1,1]){
+  for(let j=0;j<3;j++)cyl(fixed,k*5+j*.26,5.1+j*.17,0,.2,54,.2,j===2?brass:iron,0,pi/2);
+  for(let x of [-18,-6,6,18])if(!rooms.some(q=>q.s===k&&abs(q.x-x)<5))print(x,2.9,k*26.94,4.3,k>0?pi:0)
+  box(fixed,0,2.6,k*26.88,6.4,5.2,.12,black);
+  for(let j=-9;j<=9;j++)box(fixed,j*.34,2.56,k*26.71,.069,5.12,.09,brass);
+  sign(fixed,0,3.08,k*26.61,k<0?'LIFT':'LEVEL II',4.15,1.06,k>0?pi:0)
+ }
+ for(const [x,z] of [[-5,21],[5,16],[-19,13],[11,19],[19,7],[-12,3],[0,2],[-5,-3],[5,-14],[12,-9],[-11,-18],[-5,-23],[19,-11],[17,-24]])crate(x,z);
+ [[5,21],[-20,23],[-13,12],[19,13],[12,0],[-20,-10],[3,-4],[-13,-23],[1,-24],[20,-15]].forEach(([x,z],i)=>generator(x,z,i));
+ item(-.85,22.4,'Pick up Flashlight');item(-4,9,'Take stun device');item(5,-19,'Take stun device');
+ rooms.forEach(annex);units.forEach(machine);
+ const ink=new T.ShaderMaterial({uniforms:{time:uniforms.time},vertexShader:`
+ varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 st;uniform float time;void main(){
+ float d=length(st);float a=atan(st.y,st.x);
+ float edge=d+.045*sin(a*8.)+.033*cos(a*17.);
+ if(edge>.96)discard;
+ float ring=pow(.5+.5*sin(19.*d-time*2.+sin(st.y*8.)),12.);
+ float beam=pow(max(0.,1.-abs(st.x+.048*sin(28.*st.y+time))),13.);
+ vec3 col=vec3(.014,.008,.018)+vec3(.62,.29,.072)*(beam*(.42+.39*ring)+.14*ring+.52*smoothstep(.906,.97,edge));
+ gl_FragColor=vec4(col,1.);}`});
+ for(const [x,z,w,h] of spills){
+  let m=new T.Mesh(new T.PlaneGeometry(w*2,h*2),ink);scene.add(m);m.rotation.x=-pi/2;set(m,x,.039,z);
+  pipe(fixed,[[x,6.4,z],[x,5.15,z],[x+.18,4.81,z],[x+.18,4.31,z]],.125,brass);
+  cyl(fixed,x+.18,2.21,z,.046,4.2,.046,black)
+ }
+ for(let j=0;j<22;j++)air.push({s:halo(scene,0,0,0,0xf38933,7,.11),x:r()*43-21.5,z:r()*49-24});
+ uniforms.ao.value=paint(1024,(g,n)=>{
+  g.fillStyle='white';g.fillRect(0,0,n,n);g.translate(n/2,n/2);g.scale(n/80,-n/80);
+  for(const b of blocks)for(let j=0;j<12;j++){let k=j*.105;g.fillStyle='#00000018';g.fillRect(b.x-b.w-k,b.z-b.d-k,2*(b.w+k),2*(b.d+k))}
+ });
+ merge(fixed);batchDepot();
+ dust=worlds[1].dust.clone();dust.material=dust.material.clone();dust.material.color.set(0xffb149);scene.add(dust)
+}
+function inkTick(dt){
+ const wet=!hidden&&spills.some(([x,z,w,h])=>((hero.x-x)/w)**2+((hero.z-z)/h)**2<.91);
+ if(wet&&!inInk){
+  target={...hero};repath=0;alert=6;patrol=now+9;
+  tone(192,37,.49,.11,'triangle');info('The ink slowed you down. Carl heard it!');
+  if(now>inkWarning){silence();saying=sample('ink',.46);label('voice','“The ink is listening.”');subtitleUntil=voiceWait=now+2.7;inkWarning=now+18}
+ }
+ inInk=wet;
+ for(const {roll,side} of drums)roll.rotation.x+=side*dt*(.34+.13*power);
+ const t=now-darkAt;
+ if(t>=0&&t<dt+.001){silence();saying=sample('out',.45);label('voice','“Lights out.”');voiceWait=subtitleUntil=now+2.5;tone(200,40,.69)}
+ if(t>=0&&t<4){
+  $('blackout').style.opacity=String(smooth(t,.8,1.35)*(1-smooth(t,3.25,4)));
+  for(const l of lamps)l.visible=t<1.2||t>3.5
+ }else if(t>=4){darkAt=now+19-power*.8;$('blackout').style.opacity=0;for(const l of lamps)l.visible=true}
+}
+
+// First-person interlude. The two steel leaves slide over a real opening in the floor.
+let booth,filmTime=0,filmAudio=[],leaves=[];
+function buildHatch(){
+ booth=group(scene);
+ const setWalls=group(booth),gold=0xbe761d,rust=0x683317;
+ box(setWalls,0,-.13,.96,6,.26,7.92,iron);
+ box(setWalls,0,-.13,-6.9,6,.26,1.8,iron);
+ box(setWalls,0,4.39,-1.45,6,.26,12.7,iron);
+ box(setWalls,0,2.19,-7.8,6,4.4,.29,rust);
+ box(setWalls,0,2.19,4.92,6,4.4,.26,rust);
+ sign(setWalls,0,2.92,-7.61,'INKWORKS',3.88,.83);
+ sign(setWalls,0,1.74,-7.61,'LEVEL II',2.33,.57);
+ for(const s of [-1,1]){
+  // The player hits the recessed steel bulkhead between two warning lights.
+  box(setWalls,s*1.21,1.85,4.08,1.12,3.7,1.41,iron);
+  for(let j=0;j<9;j++)box(setWalls,s*.64,.21+.39*j,4.07,.06,.145,1.38,j%2?dark:gold);
+  box(setWalls,s*.59,1.56,3.66,.047,1.16,.12,bright(0xff7321));
+  halo(booth,s*.56,1.58,3.63,0xff6a14,.78,.57);
+  box(setWalls,2.99*s,2,-1.4,.21,4.4,12.8,0x584c45);
+  box(setWalls,2.25*s,-.13,-4.5,1.5,.26,3,iron);
+  box(setWalls,1.62*s,-3.7,-4.5,.24,7.1,3,iron);
+  box(setWalls,0,-3.7,-4.5+s*1.62,3.3,7.1,.24,rust);
+  for(let y=-.36;y>-7;y-=.67){
+   box(setWalls,s*1.48,y,-4.5,.11,.09,3,steel);
+   box(setWalls,0,y,-4.5+s*1.48,3,.09,.11,steel)
+  }
+  for(let z=-7;z<5;z+=1.5){
+   box(setWalls,s*2.79,2.1,z,.17,4.24,.19,iron);
+   box(setWalls,s*2.68,1.14,z,.16,.28,.24,gold);
+   if(z>-3)box(setWalls,s*.85,.009,z,.075,.02,1.1,gold)
+  }
+  for(let j=0;j<4;j++)cyl(setWalls,s*2.44,3.6-j*.29,-1.48,.21,12.55,.21,j===1?gold:dark,0,pi/2);
+  for(let j=0;j<13;j++)box(setWalls,s*1.71,.018,-5.91+j*.23,.33,.026,.117,j%2?gold:dark);
+  for(const z of [-6,-2,2,4.4]){
+   box(setWalls,s*2.68,2.04,z,.25,1.1,.39,dark);
+   box(setWalls,s*2.51,2.04,z,.09,.76,.18,bright(z===4.4?0xffba6e:0xff3914));
+   halo(booth,s*2.39,2.04,z,z===4.4?0xffae57:0xff250a,2,.74)
+  }
+  const lid=group(booth,s*.75,-.094,-4.5);leaves.push({lid,s});
+  box(lid,0,0,0,1.504,.185,3,0x583c27);
+  for(let j=0;j<9;j++)box(lid,0,-.109,-1.34+j*.335,1.48,.062,.074,steel);
+  box(lid,-s*.67,-.136,0,.12,.051,2.98,gold);merge(lid)
+ }
+ for(let z=-6;z<5;z+=3){
+  box(setWalls,0,4.05,z,5.86,.27,.29,dark);
+  box(setWalls,0,3.88,z,2.18,.1,.25,bright(0xffdca2));halo(booth,0,3.73,z,0xffbf68,3.5,.68)
+ }
+ merge(setWalls)
+}
+function beginFilm(){
+ silence();unlocked=true;
+ try{localStorage.setItem('hc.inkworks','open')}catch{}
+ mode='film';keys={};moveX=moveY=0;drag=null;clearMouse();filmTime=0;
+ $('hud').hidden=$('mapBox').hidden=$('slats').hidden=true;
+ $('film').hidden=false;$('dialog').textContent='';$('reel').style.opacity=0;$('fade').style.opacity=1;
+ scene.remove(worlds[1].layer);if(!booth)buildHatch();else scene.add(booth);
+ held.visible=false;monster.visible=true;carlDetail(false);uniforms.reflectFloor.value=false;
+ uniforms.power.value=.53;uniforms.inkLevel.value=.5;monster.rotation.set(0,0,0);
+ filmAudio=[];tone(65,28,1.3,.12,'triangle');filmTick(0)
+}
+function filmTick(dt){
+ const t=filmTime+=dt;
+ const fade=(a,b)=>smooth(t,a,b);
+ function cue(at,id,volume){
+  if(t>=at&&t-dt<at){const src=sample(id,volume);if(src)filmAudio.push(src)}
+ }
+ cue(1.36,'shut',.35);cue(2.06,'night',.59);
+ cue(3.93,'rail',.23);cue(5.46,'rail',.25);cue(7.14,'rail',.36);
+ cue(9.82,'shut',.49);cue(10.14,'see',.55);
+ if(t>=8&&t-dt<8)tone(180,28,1.15,.1,'triangle');
+ if(t>=11.9&&t-dt<11.9)playTune(.5);
+ label('dialog',t>=2&&t<4?'“Is it night night?”':t>=10.1&&t<11.87?'“See you.”':'');
+ $('reel').style.opacity=fade(11.92,12.55)*(1-fade(14.05,14.62));
+ $('fade').style.opacity=max(1-fade(.05,.54),fade(9.75,9.89));
+ const rush=fade(.47,1.13),pin=fade(1.02,1.4),pull=fade(3.94,7.63),stepBack=fade(6.73,7.42);
+ const drop=fade(7.75,8.84),reach=fade(.66,1.25)*(1-fade(6.71,7.37)),jolt=Math.exp(-abs(t-1.38)*23);
+ const walking=fade(3.93,4.42)*(1-fade(7.1,7.58)),stride=t*12.2;
+ const z=1.39+3.05*pin-8.94*pull,gap=3.38-2.82*rush+.41*fade(3.94,4.58)+.81*stepBack;
+ const lean=fade(7.63,8.48)*(1-fade(9.12,9.64));
+ cam.position.set(.053*walking*sin(stride),1.52-.14*pin-.114*jolt-.81*fade(3.92,4.67)+.05*walking*sin(2*stride)-3.77*drop,z);
+ cam.rotation.set(-.031+.09*pin+.76*fade(3.9,4.68)-.48*stepBack+.86*drop+.07*jolt,0,.084*pin+.16*jolt+.049*walking*sin(stride)-.12*drop);
+ cam.fov=70+9*jolt+10*drop;cam.updateProjectionMatrix();
+ set(monster,0,.038*walking*abs(sin(stride)),z-gap);
+ spine.rotation.set(.046+.38*fade(3.92,4.68)*(1-stepBack)+.61*lean,0,.043*walking*sin(stride));
+ head.rotation.set(.23*(1-rush)+.29*lean+.042*sin(2*t),.09*sin(t*2.22),.24*fade(1.75,2.54)*(1-fade(3.2,3.98))+.06*sin(3*t));
+ for(const {s,arm,elbow,hand,leg,knee,boot,fingers} of limbs){
+  const swing=s*walking*cos(stride);
+  arm.rotation.set(-.33-1.46*reach+.87*walking,0,s*(.36-.24*reach));elbow.rotation.set(-.32+.19*reach,0,0);
+  hand.rotation.set(-.25+.78*reach,.36*s,-s*.39);
+  for(const f of fingers)f.rotation.x=.15+.8*reach;
+  leg.rotation.x=.65*swing;knee.rotation.x=.39*max(0,swing);boot.rotation.x=-leg.rotation.x-knee.rotation.x
+ }
+ reveal(.04*fade(2.07,2.25)*(1-fade(3.2,3.48))*(1+sin(t*24)),.04*sin(3*t)+walking*.11*sin(stride),t);
+ head.getWorldPosition(uniforms.eye.value);uniforms.eye.value.z+=.15;
+ uniforms.time.value=now+t;uniforms.shock.value=.47*jolt;uniforms.lamp.value=.71-.47*drop;
+ const open=fade(7.16,7.87)*(1-fade(9.32,9.83));
+ for(const {lid,s} of leaves)lid.position.x=s*(.75+1.56*open);
+ if(t>=14.66)finishFilm()
+}
+function finishFilm(){
+ if(mode!=='film')return;
+ filmAudio.forEach(src=>src.stop());filmAudio=[];
+ scene.remove(booth);selectWorld(2);reset();clearMouse();
+ mode='play';$('film').hidden=true;$('hud').hidden=false;mouseStatus('');
+ info('Chapter II   •   Stay off the ink. Find 10 generators.',5);
+ if(document.hidden===true)pause()
+}
+$('skip').onclick=finishFilm;
