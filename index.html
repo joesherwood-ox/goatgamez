@@ -54,6 +54,7 @@
   .wrap{max-width:1100px;margin:0 auto;padding:0 14px 22px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
   .card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .12s ease, box-shadow .12s ease}
+  .card:target{scroll-margin-top:clamp(130px,26vh,260px);outline:2px solid #3fa6ff;outline-offset:2px}
   .card:hover{transform:translateY(-2px);box-shadow:0 16px 40px #0008}
   .thumb{aspect-ratio:16/10;background:radial-gradient(100% 100% at 100% 0%, #142657 0%, #0b1431 60%, #091028 100%);
     display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--border);position:relative}
@@ -115,6 +116,7 @@
       <div class="tag" data-tag="action">Action</div>
       <div class="tag" data-tag="racing">Racing</div>
       <div class="tag" data-tag="puzzle">Puzzle</div>
+      <div class="tag" data-tag="horror">Horror</div>
       <div class="tag" data-tag="survival">Survival</div>
       <div class="tag" data-tag="builder">Builder</div>
       <div class="tag" data-tag="music">Music</div>
@@ -144,10 +146,10 @@ const GAMES = [
   {
     id:'helping-carl',
     title:'HELPING CARL (beta)',
-    href:'games/helping-carl/',
+    href:'games/helping-carl/?v=7',
     blurb:'Power up 10 generators in a dark train depot. Listen for Carl, hide in crates and find the secret rooms.',
     img:'assets/thumbnails/helping-carl.webp',
-    tags:['survival','action','horror'],
+    tags:['survival','horror','action'],
     featured:true,
     added:'2026-12-20'
   },
@@ -329,7 +331,7 @@ const GAMES = [
 
     // search filter
     const s=(q.value||'').trim().toLowerCase();
-    if(s) list=list.filter(g=>(g.title+g.blurb).toLowerCase().includes(s));
+    if(s) list=list.filter(g=>[g.title,g.blurb,...g.tags].join(' ').toLowerCase().includes(s));
 
     // sorting
     if(sort.value==='az') list.sort((a,b)=>a.title.localeCompare(b.title));
@@ -340,7 +342,7 @@ const GAMES = [
 
     for(const g of list){
       const card=document.createElement('article');
-      card.className='card';
+      card.className='card';card.id=g.id;
       card.innerHTML=`
         <div class="thumb">
           <img src="${g.img}" alt="${g.title}"

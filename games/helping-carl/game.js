@@ -7,12 +7,13 @@ function group(parent,x=0,y=0,z=0){let g=new T.Group();parent.add(g);return set(
 function paint(n,fn){let c=document.createElement('canvas');c.width=c.height=n;fn(c.getContext('2d'),n);let a=new T.CanvasTexture(c);a.wrapS=a.wrapT=T.RepeatWrapping;return a}
 let grain=paint(512,(g,n)=>{g.fillStyle='#999';g.fillRect(0,0,n,n);for(let i=0;i<43000;i++){let w=.5+r()**6*33;g.fillStyle='rgba('+ (r()<.5?'0,0,0':'255,255,255')+','+(.25/w**.45)+')';g.fillRect(r()*n,r()*n,w,w*(.25+r()))}});
 const glowTex=paint(128,g=>{let a=g.createRadialGradient(64,64,0,64,64,64);[1,.45,.11,0].forEach((v,i)=>a.addColorStop([0,.09,.42,1][i],'rgba(255,255,255,'+v+')'));g.fillStyle=a;g.fillRect(0,0,128,128)});
-const uniforms={bounce:{value:grain},waterMatrix:{value:new T.Matrix4()},walls:{value:new T.TextureLoader().load("walls.webp")},atlas:{value:new T.TextureLoader().load("surfaces.webp")},ao:{value:null},grain:{value:grain},lamp:{value:0},power:{value:0},time:{value:0},shock:{value:0},eye:{value:new V()}};
+const uniforms={reflectFloor:{value:false},bounce:{value:grain},waterMatrix:{value:new T.Matrix4()},walls:{value:new T.TextureLoader().load("walls.webp")},atlas:{value:new T.TextureLoader().load("surfaces.webp")},ao:{value:null},grain:{value:grain},lamp:{value:0},power:{value:0},time:{value:0},shock:{value:0},eye:{value:new V()}};
 let mat=new T.ShaderMaterial({uniforms,vertexColors:true,vertexShader:`
 varying vec3 P,N,C;
 void main(){P=(modelMatrix*vec4(position,1.)).xyz;N=normalize(vec3(vec4(normalMatrix*normal,0.)*viewMatrix));C=color;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
 fragmentShader:`
 varying vec3 P,N,C;
+uniform bool reflectFloor;
 uniform sampler2D grain,atlas,ao,bounce,walls;uniform mat4 waterMatrix;
 uniform float time,lamp,power,shock;
 uniform vec3 eye;
@@ -80,7 +81,7 @@ void main(){
  
  if(P.y<.05 && n.y>.8){
  float wet=smoothstep(.445,.697,dirt)*aoFactor;
- if(ground){
+ if(ground && reflectFloor){
  vec4 mirrored=waterMatrix*vec4(P,1.);
  vec2 st2=mirrored.xy/max(.001,mirrored.w)*.5+.5;
  vec2 jitter=texture2D(grain,P.xz*vec2(.77,2.4)).rg-.61;
@@ -105,6 +106,33 @@ const box=(p,...a)=>shape(p,cube,...a),ball=(p,...a)=>shape(p,round,...a),cyl=(p
 function merge(parent){parent.updateWorldMatrix(true,true);let inv=parent.matrixWorld.clone().invert(),meshes=[],pos=[],norm=[],col=[],idx=[];
 parent.traverse(o=>{if(o.material!==mat)return;meshes.push(o);let g=o.geometry;g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));let k=pos.length/3;for(let i of g.index.array)idx.push(k+i);pos.push(...g.attributes.position.array);norm.push(...g.attributes.normal.array);col.push(...g.attributes.color.array)});
 for(let o of meshes){o.removeFromParent();o.geometry.dispose()}let g=new T.BufferGeometry();for(let [name,a] of [['position',pos],['normal',norm],['color',col]])g.setAttribute(name,new T.Float32BufferAttribute(a,3));g.setIndex(idx);parent.add(new T.Mesh(g,mat))}
+// Combine stationary textured props and matching lights. Keep each switchable lamp independent.
+function batchDepot(){
+ const batches=new Map(),lamps=new Set(units.map(o=>o.lamp));
+ fixed.updateWorldMatrix(true,true);
+ fixed.traverse(o=>{
+  if(!o.isMesh||o.material===mat||lamps.has(o))return;
+  const m=o.material,key=m.isMeshBasicMaterial&&!m.map?m.color.getHex():m;
+  if(!batches.has(key))batches.set(key,[]);
+  batches.get(key).push(o)
+ });
+ for(const objects of batches.values()){
+  if(objects.length<2)continue;
+  const pos=[],normal=[],uv=[],idx=[];
+  for(const o of objects){
+   const g=o.geometry.clone().applyMatrix4(o.matrixWorld),offset=pos.length/3;
+   for(const i of g.index.array)idx.push(i+offset);
+   pos.push(...g.attributes.position.array);normal.push(...g.attributes.normal.array);uv.push(...g.attributes.uv.array);
+   o.removeFromParent()
+  }
+  const geo=new T.BufferGeometry();
+  for(const [key,data,n] of [['position',pos,3],['normal',normal,3],['uv',uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,n));
+  geo.setIndex(idx);fixed.add(new T.Mesh(geo,objects[0].material))
+ }
+ // Stationary objects no longer need a transform update on every frame.
+ fixed.updateMatrixWorld(true);
+ fixed.traverse(o=>{o.matrixAutoUpdate=false})
+}
 function halo(p,x,y,z,c,size,opacity=.65){let s=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:c,blending:T.AdditiveBlending,depthWrite:false,opacity}));p.add(s);s.scale.set(size,size,1);return set(s,x,y,z)}
 function solid(x,z,w,d){blocks.push({x,z,w:w/2,d:d/2});box(fixed,x,.009,z,w+.35,.012,d+.35,0x252324)}
 function sign(p,x,y,z,label,w,h,rot=0){
@@ -156,7 +184,7 @@ function item(x,z,type){let g=group(scene,x,.85,z);g.scale.setScalar(.72);let o=
  for(let k=0;k<8;k++)cyl(g,-.28+k*.043,0,0,.17,.019,.17,dark,pi/2);
  for(let k=-1;k<=1;k+=2)cyl(g,.22+.076*k,0,0,.267,.022,.267,0xbd7e22,pi/2);
  if(color===0x4de3ff)box(g,-.17,-.14,0,.12,.27,.13,iron,-.25);
- halo(g,0,0,0,color,1.7);box(fixed,x,.34,z,.85,.68,.73,cargo);solid(x,z,.85,.73)}
+ merge(g);halo(g,0,0,0,color,1.7);box(fixed,x,.34,z,.85,.68,.73,cargo);solid(x,z,.85,.73)}
 
 const rooms=[{x:-14,s:-1,name:'SIGNAL OFFICE',kind:'radio'},{x:14,s:-1,name:'REPAIR SHOP',kind:'locker'},{x:-14,s:1,name:'CREW ROOM',kind:'poster'}];
 const equipment=material('equipment.webp',4),concert=material('easter-egg.webp',4);
@@ -282,7 +310,7 @@ function warehouse(){
  for(let [x,z] of [[-4,18],[5,14],[11,17],[17,21],[-9,21],[-18,17],[-19,6],[-5,7],[4,5],[19,9],[16,-4],[5,-6],[-5,-3],[-18,-7],[-8,-12],[2,-15],[10,-14],[18,-18],[-5,-22],[7,-21],[-18,-22]])crate(x,z);
  [[3,20],[-14,19],[20,14],[-20,0],[6,2],[19,-11],[-6,-8],[-20,-17],[0,-24],[14,-22]].forEach(([x,z],i)=>generator(x,z,i));
  item(-.85,22.4,'Pick up Flashlight');item(2.4,11,'Take stun device');item(-17,-2,'Take stun device');item(15,-15,'Take stun device');
- rooms.forEach(annex);for(let o of units)machine(o);decor();merge(fixed);
+ rooms.forEach(annex);for(let o of units)machine(o);decor();merge(fixed);batchDepot();
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:3600},(_,i)=>i%3===1?r()*8:(r()-.5)*44),3));dust=new T.Points(g,new T.PointsMaterial({size:.019,color:0xd7f4ff,opacity:.36,transparent:true}));scene.add(dust)
 }
 let spine,lowerJaw,visor=[],eyes=[],stride=0,pace=0,rush=0,slump=0,heading=0,lean=0,swivel=0;
@@ -334,12 +362,28 @@ function material(url,kind){
  }`})
 }
 const mechanism=material("mechanism.webp",4),skinMat=material('carl.webp',1),pullover=material('knit.webp',2),hands=material(null,3),cargo=material('crate.webp',4),denim=material(null,5),machineFront=material('panel.webp',4);
+const reducedMeshes=[];
+let farCarl=false;
+function carlDetail(far){
+ if(farCarl===far)return;
+ farCarl=far;
+ for(const {obj,full,low} of reducedMeshes)obj.geometry=far?low:full;
+ for(const {a} of plates)a.children[0].geometry.setDrawRange(0,far?19*16*6:Infinity)
+}
 function surface(p,material,U,V,fn){
  const geom=new T.PlaneGeometry(1,1,U,V),pos=geom.attributes.position,uv=geom.attributes.uv;
  for(let j=0;j<=V;j++)for(let i=0;i<=U;i++){
  let k=j*(U+1)+i,u=i/U,v=1-j/V,[x,y,z,s=u,t=v]=fn(u,v);
  pos.setXYZ(k,x,y,z);uv.setXY(k,s,t)}
- geom.computeVertexNormals();let obj=new T.Mesh(geom,material);p.add(obj);return obj
+ geom.computeVertexNormals();let obj=new T.Mesh(geom,material);p.add(obj);
+ // Reuse the same vertices and textures with a coarser grid beyond arm's reach.
+ const low=new T.BufferGeometry(),indices=[];
+ for(const k of ['position','normal','uv'])low.setAttribute(k,geom.attributes[k]);
+ for(let y=0;y<V;y+=3)for(let x=0;x<U;x+=3){
+  const a=y*(U+1)+x,b=min(y+3,V)*(U+1)+x,w=min(3,U-x);
+  indices.push(a,b,a+w,b,b+w,a+w)
+ }
+ low.setIndex(indices);reducedMeshes.push({obj,full:geom,low});return obj
 }
 function facePanel(p,s){
  surface(p,skinMat,52,66,(u,v)=>{
@@ -466,7 +510,9 @@ function reveal(open,wobble,t){
  metal.scale.setScalar(.61+.39*open);lowerJaw.visible=open>.12;lowerJaw.position.y=-.12-open*(.036+.014*sin(t*34));lowerJaw.rotation.x=open*.31
 }
 function animateCarl(dt,speed,visible){
- monster.visible=dist(hero,bot)<34;
+ const distance=dist(hero,bot);
+ monster.visible=distance<34;
+ carlDetail(!high&&distance>(farCarl?4:5));
  let yawDelta=angle(heading-monster.rotation.y);
  monster.rotation.y+=yawDelta*(1-Math.exp(-dt*11));
  pace=ease(pace,min(1,speed/1.7),11,dt);rush=ease(rush,chasing?1:0,6,dt);slump=ease(slump,stun?1:0,stun?12:4,dt);
@@ -488,36 +534,63 @@ function animateCarl(dt,speed,visible){
  }
  head.getWorldPosition(uniforms.eye.value);uniforms.eye.value.z+=cos(monster.rotation.y)*.19;uniforms.eye.value.x+=sin(monster.rotation.y)*.19
 }
-function size(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setPixelRatio(min(1.5,devicePixelRatio,1500/innerWidth));renderer.setSize(innerWidth,innerHeight)}
+let high=false,maxScale=1,minScale=.6;
+function size(){
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+ const pixels=innerWidth*innerHeight;
+ maxScale=min(devicePixelRatio,1.5,Math.sqrt((high?1500000:820000)/pixels));
+ minScale=min(maxScale,max(.5*maxScale,Math.sqrt((high?660000:340000)/pixels)));
+ renderer.setPixelRatio(maxScale);renderer.setSize(innerWidth,innerHeight);
+ slow=stable=0;frameTime=16;mirrorTime=-1;uniforms.reflectFloor.value=false
+}
+$('quality').onclick=()=>{
+ high=!high;$('qualityName').textContent=high?'High':'Smooth';
+ if(renderer)size()
+};
 function init(){
- renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.domElement.className='scene';$('stage').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x101f28);scene.fog=new T.FogExp2(0x0c1c24,.042);cam=new T.PerspectiveCamera(73,1,.035,90);scene.add(cam);cam.rotation.order='YXZ';size();window.addEventListener('resize',size);warehouse();buildBot();
+ renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.domElement.className='scene';$('stage').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x101f28);scene.fog=new T.FogExp2(0x0c1c24,.042);cam=new T.PerspectiveCamera(73,1,.035,90);scene.add(cam);cam.rotation.order='YXZ';size();window.addEventListener('resize',size);warehouse();buildNavigation();buildBot();
 }
 function free(x,z,p=.33){return abs(x)<22.5&&roomZone(x,z,p)&&!blocks.some(o=>abs(x-o.x)<o.w+p&&abs(z-o.z)<o.d+p)}
 function clear(a,b,p=.03){let n=Math.ceil(dist(a,b)*4);for(let i=1;i<n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,p))return false;return true}
-function findPath(goal){
- route.length=0;
- let root={x:Math.round(bot.x),z:Math.round(bot.z)},q=[root],seen=new Set(),best=root;
- for(let i=0;i<q.length;i++){
- let a=q[i];if(dist(a,goal)<dist(best,goal))best=a;if(dist(best,goal)<.8)break;
- for(let [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]]){
- let x=a.x+dx,z=a.z+dz,id=x*100+z;if(!seen.has(id)&&free(x,z,.36)){seen.add(id);q.push({x,z,prev:a})}}
- }
- for(let n=best;n.prev;n=n.prev)route.unshift(n);
+// Static collision map with a blocked border. No obstacle scans or garbage during a search.
+const width=47,cells=width*73,openCells=new Uint8Array(cells),visitedCells=new Uint8Array(cells),
+ parentCell=new Int16Array(cells),pending=new Int16Array(cells),steps=[1,width,-1,-width];
+function cell(x,z){return (z+36)*width+x+23}
+function buildNavigation(){
+ for(let z=-35;z<=35;z++)for(let x=-22;x<=22;x++)openCells[cell(x,z)]=free(x,z,.36)?1:0
 }
+function findPath(goal){
+ const start=cell(Math.round(bot.x),Math.round(bot.z));
+ let best=start,score=Infinity,end=1;
+ route.length=0;visitedCells.fill(0);pending[0]=start;visitedCells[start]=1;
+ for(let i=0;i<end;i++){
+  const a=pending[i],dx=a%width-23-goal.x,dz=Math.floor(a/width)-36-goal.z,d=dx*dx+dz*dz;
+  if(d<score){best=a;score=d;if(d<.64)break}
+  for(let j=0;j<4;j++){
+   const b=a+steps[j];
+   if(openCells[b]&&!visitedCells[b]){visitedCells[b]=1;parentCell[b]=a;pending[end++]=b}
+  }
+ }
+ for(let n=best;n!==start;n=parentCell[n])route.push({x:n%width-23,z:Math.floor(n/width)-36});
+ route.reverse()
+}
+function label(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value}
 let target=null,repath=0,patrol=0,chasing=false;
 function hunt(dt,running){
  let prior={...bot},d=dist(bot,hero),visible=!hidden&&d<(light?17:12)+power*.42&&clear(bot,hero),heard=running&&!hidden&&d<13;
  stun=max(0,stun-dt);alert=max(0,alert-dt);repath-=dt;beat-=dt;
  if(visible||heard){target={...hero};alert=4.3}
  chasing=alert>0&&!stun&&!hidden;dialogue(d,visible,heard);
- $('danger').textContent=hidden?'Hidden':stun?'Robot stunned':visible?'He sees you':chasing?'Searching':d<8?'Footsteps nearby':'';
+ label('danger',hidden?'Hidden':stun?'Robot stunned':visible?'He sees you':chasing?'Searching':d<8?'Footsteps nearby':'');
  if(!stun){
  if(beat<=0&&d<16){tone(89,26,.14,.15*(1-d/16));tone(560,155,.06,.023*(1-d/16),'triangle');beat=chasing?.31:.54}
  if(radioUntil>now&&!visible&&!heard){target={x:-14,z:-33};alert=radioUntil-now}
  if(!target||(!alert&&(dist(bot,target)<1.4||patrol<now))){
  do target={x:r()*42-21,z:r()*48-24};while(!free(target.x,target.z,.8)||dist(target,bot)<8);patrol=now+19;repath=0}
- if(repath<=0){findPath(target);repath=.45}
- let next=clear(bot,target,.32)?target:route[0];
+ const direct=clear(bot,target,.32);
+ if(direct)repath=0;
+ else if(repath<=0){findPath(target);repath=.45}
+ let next=direct?target:route[0];
  if(next){
  let dx=next.x-bot.x,dz=next.z-bot.z,l=hypot(dx,dz),v=min(l,dt*(chasing?3.06+power*.145:1.83));
  if(l>.01){heading=Math.atan2(dx,dz);bot.x+=dx*v/l;bot.z+=dz*v/l}
@@ -549,7 +622,7 @@ function silence(){
  $('voice').textContent=''
 }
 function dialogue(d,visible,heard){
- if(now>subtitleUntil)$('voice').textContent='';
+ if(now>subtitleUntil)label('voice','');
  if(stun||now<voiceWait||d>13||d<1.3)return;
  let allowed=hidden?[2,3,4]:heard?[0,6]:visible?[1,0,2,5]:alert?[0,2,3,6]:[4,0,2];
  let index=allowed.find(i=>!spoken.has(i));
@@ -696,7 +769,7 @@ function movie(dt,moving,running){
  air.forEach(({x,z,s},j)=>{set(s,x+sin(now*.22+j)*2,.44+.34*cos(now*.33+j),z);s.scale.set(11,2.4,1);s.material.opacity=.17+.09*sin(now*.5+j)});
 }
 function grab(dt){
- monster.visible=true;shake+=dt;let t=shake,reach=smooth(t,.03,.39),pull=smooth(t,.4,.72),open=smooth(t,.78,1.14),lunge=smooth(t,1.58,1.82);
+ carlDetail(false);monster.visible=true;shake+=dt;let t=shake,reach=smooth(t,.03,.39),pull=smooth(t,.4,.72),open=smooth(t,.78,1.14),lunge=smooth(t,1.58,1.82);
  let jitter=smooth(t,.93,1.19)*(1-smooth(t,1.59,1.86)),jolt=Math.exp(-abs(t-.44)*20);
  let gap=1.14-.47*reach-.274*pull-.069*lunge+.079*(1-min(1,cam.aspect));
  cam.fov=69+7*jolt;cam.updateProjectionMatrix();cam.position.set(0,1.47+.04*jolt-.067*pull,24);cam.rotation.set(-.047*(1-reach),0,.031*jolt-.018*jitter*sin(34*t));
@@ -738,7 +811,7 @@ function map(){
 function toggleMap(){if(mode==='play')$('mapBox').hidden=!$('mapBox').hidden}
 function tick(dt){
  if(!document.pointerLockElement&&(edgeX||edgeY))look(edgeX*dt*2.18,edgeY*dt*1.52);
- now+=dt;step-=dt;flash=max(0,flash-dt);if((wait-=dt)<0)$('msg').textContent='';
+ now+=dt;step-=dt;flash=max(0,flash-dt);if(wait>0&&(wait-=dt)<=0)label('msg','');
  let k=code=>+!!keys[code],x=k('KeyD')-k('KeyA')+moveX,y=k('KeyW')-k('KeyS')-moveY,n=max(1,hypot(x,y)),running=(keys.ShiftLeft||keys.ShiftRight||hypot(moveX,moveY)>.89)&&!!(x||y);
  yaw+=dt*2.3*(k('ArrowLeft')-k('ArrowRight'));pitch=max(-1.3,min(1.3,pitch+dt*1.65*(k('ArrowUp')-k('ArrowDown'))));
  if(!hidden&&(x||y)){
@@ -752,35 +825,43 @@ function tick(dt){
  if(o.on)continue;
  let d=dist(hero,o),cost=d+.36*((o.x-hero.x)*sin(yaw)+(o.z-hero.z)*cos(yaw))/max(1,d);
  if(d<o.range&&cost<best&&(!(o.special||abs(o.z)>27)||abs(hero.z)>27)){nearest=o;best=cost}}
- $('action').textContent=hidden?'[E]  Leave crate':nearest?'[E]  '+nearest.type:'';
+ label('action',hidden?'[E]  Leave crate':nearest?'[E]  '+nearest.type:'');
  if(!$('mapBox').hidden)map();
  uniforms.time.value=now;uniforms.power.value=power/10;uniforms.lamp.value=light&&!hidden?1:0;uniforms.shock.value=flash*4;dust.position.y=sin(now*.3)*.4;
  hunt(dt,running)}
-let waterCam=new T.PerspectiveCamera(),pool=new T.WebGLRenderTarget(480,300),mirrorTime=-1,frameTime=16,slow=0;
+const waterCam=new T.PerspectiveCamera();
+let pool,mirrorTime=-1,frameTime=16,slow=0,stable=0;
 function renderGame(dt){
- let u=uniforms;
- frameTime=ease(frameTime,dt*1000,2,dt);
- if(frameTime>33)slow+=dt;else slow=max(0,slow-dt);
- if(slow>1.7&&renderer.getPixelRatio()>.68){
- renderer.setPixelRatio(max(.65,renderer.getPixelRatio()*.84));slow=0
+ const u=uniforms;
+ if(mode==='play'){
+  frameTime=ease(frameTime,dt*1000,3,dt);
+  const scale=renderer.getPixelRatio();
+  slow=frameTime>(high?34:24)?slow+dt:0;
+  stable=frameTime<18?stable+dt:0;
+  if(slow>.6&&scale>minScale+.001){
+   renderer.setPixelRatio(max(minScale,scale*(frameTime>40?.73:.86)));slow=stable=0
+  }else if(stable>6&&scale<maxScale-.001){
+   renderer.setPixelRatio(min(maxScale,scale*1.08));stable=slow=0
+  }
  }
- if(mode==='play'&&(now-mirrorTime>(frameTime>28?.16:.05)||now<mirrorTime)){
+ if(high&&mode==='play'&&(now-mirrorTime>(frameTime>28?.16:.066)||now<mirrorTime)){
+ pool??=new T.WebGLRenderTarget(480,300);
  mirrorTime=now;
  waterCam.copy(cam,false);waterCam.position.y*=-1;waterCam.rotation.set(-cam.rotation.x,cam.rotation.y,-cam.rotation.z,'YXZ');
  waterCam.updateMatrixWorld(true);
  u.waterMatrix.value.multiplyMatrices(waterCam.projectionMatrix,waterCam.matrixWorldInverse);
  u.bounce.value=grain;
  renderer.setRenderTarget(pool);renderer.render(scene,waterCam);renderer.setRenderTarget(null);
- u.bounce.value=pool.texture;
+ u.bounce.value=pool.texture;u.reflectFloor.value=true;
  }
  renderer.render(scene,cam)
 }
 
-let last=0;
+let last=0,frameId=0;
 function loop(t){
- let dt=clamp((t-last)/1000,.0001,.06);last=t;
+ let dt=clamp((t-last)/1000,.0001,.1);last=t;
  if(mode==='play')tick(dt);else if(mode==='grab')grab(dt);else return;
- renderGame(dt);requestAnimationFrame(loop)}
+ if(mode==='play'||mode==='grab'){renderGame(dt);frameId=requestAnimationFrame(loop)}}
 let edgeX=0,edgeY=0,mousePos=null,locked=false;
 function clearMouse(){edgeX=edgeY=0;mousePos=null}
 let wantsMouse=false,lockAttempt=0;
@@ -815,7 +896,7 @@ $('start').onclick=e=>{
   lock()
  }
  try{if(!renderer)init()}catch(err){console.error(err);document.exitPointerLock?.();$('blurb').textContent='3D graphics need WebGL. Try Chrome with hardware acceleration enabled.';renderer=null;return}
- audio();if(mode!=='pause')reset();else hud();mode='play';$('menu').hidden=true;$('hud').hidden=false;last=performance.now();requestAnimationFrame(loop)};
+ audio();if(mode!=='pause')reset();else hud();mode='play';$('menu').hidden=true;$('hud').hidden=false;last=performance.now();if(frameId)cancelAnimationFrame(frameId);frameId=requestAnimationFrame(loop)};
 $('use').onclick=interact;$('torch').onclick=toggle;$('pulse').onclick=zap;$('pause').onclick=pause;$('mapBtn').onclick=toggleMap;
 document.onkeydown=e=>{if(mode!=='play')return;keys[e.code]=true;if(e.repeat)return;({KeyE:interact,KeyF:toggle,Space:zap,KeyM:toggleMap,Escape:pause,KeyP:pause})[e.code]?.()};
 document.onkeyup=e=>keys[e.code]=false;

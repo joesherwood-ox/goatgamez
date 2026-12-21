@@ -29,8 +29,8 @@ main>button{width:245px;margin:12px 0 0;height:clamp(44px,7.4vh,62px)}
 .primary:hover,.primary:focus-visible{background:#ffcf7e}
 #sound{width:46px;height:46px;padding:8px;border-radius:50%}
 footer{color:#bdc5c4;font-size:12px}
-#scare{padding:6px 0;border:none;background:transparent;font-size:12px}
-#scare b{color:var(--gold)}
+#quality,#scare{padding:6px 0;border:none;background:transparent;font-size:12px}
+#quality b,#scare b{color:var(--gold)}
 #instructions{max-width:min(520px,90vw);background:#060d10de;padding:4vh 3vw;border-left:3px solid var(--gold);max-height:82vh;overflow:auto;touch-action:pan-y}
 #instructions p{font-size:16px;margin:2vh 0}
 dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);font:bold 15px monospace}dd{margin:0}
@@ -64,6 +64,7 @@ dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);
 #hud:after{position:absolute;content:'';inset:0;pointer-events:none;background-image:url('film.svg');opacity:.05;mix-blend-mode:screen}
 #stage,#slats{cursor:none}#slats{pointer-events:none}
 #mouseStatus{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);text-align:center;padding:9px 16px;background:#060909d9;color:#ffe4b6;max-width:64vw;font-size:14px}
+@media(max-width:420px){footer button:is(#scare,#quality){font-size:10px;gap:6px;letter-spacing:.04em}}
 </style></head><body>
 <svg style="position:absolute;width:0;height:0"><defs><filter id="wear"><feTurbulence baseFrequency=".32" numOctaves="4" result="grain"/><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -.25"/><feComposite in="SourceGraphic" operator="in"/></filter></defs></svg>
 <div id="stage"></div><div id="slats" hidden></div>
@@ -80,5 +81,5 @@ dl{display:grid;grid-template-columns:40% auto;gap:1.4vh 0}dt{color:var(--gold);
 <dl><dt>WASD / Shift</dt><dd>Move / Sprint</dd><dt>Mouse / Arrows</dt><dd>Start locks your mouse. Move it to look around.</dd><dt>E</dt><dd>Pick up, power up, hide or leave</dd><dt>F</dt><dd>Switch flashlight on or off</dd><dt>Space</dt><dd>Stun the robot within 9 meters</dd><dt>M</dt><dd>Check the map</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
 <p>Find the flashlight near the entrance. Blue devices by the tracks stun Carl. The map shows three side rooms. Listen for his voice nearby. On touchscreens, drag to look and use the left stick to move.</p>
 <button id="back">Back</button></main>
-<footer><button id="scare">Jump scare <b id="setting">On</b></button><span>First-person &nbsp; / &nbsp; Single player</span></footer></section>
-<script src="three.min.js"></script><script src="game.js?v=6"></script></body></html>
+<footer><button id="scare">Jump scare <b id="setting">On</b></button><button id="quality">Graphics <b id="qualityName">Smooth</b></button></footer></section>
+<script src="three.min.js"></script><script src="game.js?v=7"></script></body></html>
